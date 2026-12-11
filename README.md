@@ -4,25 +4,47 @@
 
 # 🌿 MoodBoost
 
-### Your private, calm desktop space for daily well-being.
+### Your private, calm desktop space for daily well-being — with a **100% On-Device AI Companion** & **Anonymous Tor Community Chat**.
 
 [![Build & Package](https://img.shields.io/github/actions/workflow/status/thisisarnabdas/MoodBoost/build-and-release.yml?style=for-the-badge&logo=github&label=Builds&color=41CD52)](https://github.com/thisisarnabdas/MoodBoost/actions/workflows/build-and-release.yml)
 [![Free & Open Source](https://img.shields.io/badge/100%25_Free_%26_Open_Source-GPLv3-2EA043?style=for-the-badge&logo=gnu)](LICENSE)
-[![Privacy First](https://img.shields.io/badge/Privacy_First-Encrypted_Vault-6F42C1?style=for-the-badge&logo=lock&logoColor=white)](#-your-privacy-comes-first)
+[![On-Device AI](https://img.shields.io/badge/On--Device_AI-100%25_Private_%26_Offline-FF6B6B?style=for-the-badge)](#-standout-features)
+[![Tor Anonymous Chat](https://img.shields.io/badge/Anonymous_Chat-Built--In_Tor-7D4698?style=for-the-badge&logo=torproject&logoColor=white)](#-standout-features)
 [![Windows](https://img.shields.io/badge/Windows-Installer-0078D6?style=for-the-badge&logo=windows&logoColor=white)](#-download--get-started)
 [![Linux](https://img.shields.io/badge/Linux-AppImage-F5A623?style=for-the-badge&logo=linux&logoColor=white)](#-download--get-started)
 
 **No accounts. No ads. No tracking. Just a peaceful place to check in with yourself every day.**
 
-[✨ Explore Features](#-whats-inside-moodboost) • [🔒 Privacy Promise](#-your-privacy-comes-first) • [📦 Download](#-download--get-started) • [🛠️ Developer Guide](#-for-developers)
+[🌟 Standout Features](#-standout-features) • [✨ Everything Inside](#-everything-else-inside-moodboost) • [🔒 Privacy Promise](#-your-privacy-comes-first) • [📦 Download](#-download--get-started) • [🛠️ Developers](#-for-developers)
 
 </div>
 
 ---
 
-## ✨ What's Inside MoodBoost?
+## 🌟 Standout Features
 
-MoodBoost brings together everything you need to track your mood, unwind, stay gently organized, and find uplifting books, music, and talks — all locked inside a private, password-protected vault right on your computer.
+### 🤖 100% Private On-Device AI Companion
+> **A supportive AI listener that lives entirely on your own computer — zero cloud, zero accounts, zero subscriptions.**
+
+- **Completely Private:** Your chats and journal reflections are processed right on your device and never leave your computer.
+- **Works Offline:** Once you download an AI companion model in one click, you can talk anytime — even with your Wi-Fi turned off.
+- **Two Model Choices:** Pick between a full-featured companion or a lighter, faster option for everyday laptops, or load your own local model file.
+- **Your Choice to Save or Forget:** Keep past conversations locked inside your encrypted vault, or keep chats temporary so they disappear when you close or lock the app.
+- **Built-In Care & Safety:** Recognizes difficult moments and gently surfaces real-world support & crisis helplines whenever needed.
+
+---
+
+### 🧅 1-Click Anonymous Community Chat over Tor
+> **Talk with others who care about well-being — completely anonymously, with no sign-up and no saved history.**
+
+- **True Anonymity Built In:** Connect to the shared MoodBoost community room privately over the **Tor** network with a random anonymous nickname (like `CalmOwl482`) that is never tied to your name or journal.
+- **1-Click Setup (No Tech Headache):** Tor comes ready to go — just click once to start or update to the latest official Tor release automatically with live connection progress.
+- **Zero Trace Left Behind:** Messages live only while you are chatting and vanish the moment you disconnect or lock your vault. No accounts, no profiles, no chat logs stored anywhere.
+- **Always Your Choice:** Both the AI Companion and Anonymous Tor Chat stay **off by default** until you choose to switch them on in Settings.
+
+---
+
+## ✨ Everything Else Inside MoodBoost
 
 | Feature | What It Does for You |
 | :--- | :--- |
@@ -32,8 +54,6 @@ MoodBoost brings together everything you need to track your mood, unwind, stay g
 | 🧘 **Breathing & Gratitude Tools** | Slow down with guided **Box Breathing** and **4-7-8 Breathing**, or reflect in a private **Gratitude Journal** with 60 thoughtful prompts. |
 | 🎮 **6 Relaxing Offline Games** | Take a mindful break with **Snake**, **Tic Tac Toe**, **Memory Match**, **2048**, **Minesweeper**, and **Tetris** — with optional mood-friendly pacing and gentle sounds. |
 | ✅ **Calm To-Do List & Focus Timer** | Keep track of daily tasks across *Today*, *Upcoming*, and *Completed*, paired with a built-in Pomodoro focus timer. |
-| 🤖 **Optional On-Device AI Companion** | *Off by default.* Turn it on anytime to chat with a friendly AI helper that runs privately right on your computer — no cloud, no account, and your journal never leaves your device. |
-| 🧅 **Optional Anonymous Community Chat** | *Off by default.* Connect with 1 click to a shared anonymous wellness chat room over Tor using a random nickname — no sign-up and no saved chat history. |
 
 ---
 
@@ -42,7 +62,7 @@ MoodBoost brings together everything you need to track your mood, unwind, stay g
 - **🎨 Fits Right In:** Clean, clutter-free desktop layout with **Automatic**, **Light**, and **Dark** themes.
 - **🌍 Speaks Your Language:** Available in **English**, **Español**, and **বাংলা (Bengali)** with adjustable text size (85%–150%).
 - **💛 Gentle Care Built In:** Includes 300 uplifting daily affirmations, optional quiet daily check-in reminders, and quick access to crisis & support helplines across 12 countries whenever you need a hand.
-- **📶 Works Great Offline Too:** Your journal, mood charts, tasks, breathing exercises, gratitude prompts, and all 6 games work completely without internet. When you are online, MoodBoost automatically loads fresh mood-matched books, songs, speeches, and videos from the Internet Archive.
+- **📶 Works Great Offline Too:** Your journal, mood charts, tasks, breathing exercises, gratitude prompts, AI Companion, and all 6 games work completely without internet. When you are online, MoodBoost automatically loads fresh mood-matched books, songs, speeches, and videos from the Internet Archive.
 
 ---
 
@@ -158,5 +178,5 @@ QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
 
 ## 📄 License
 
-Copyright (C) 2026 MoodBoost Contributors.  
+Copyright (C) 2026 Arnab Das.  
 Distributed under the **GNU General Public License v3.0 or later (`GPL-3.0-or-later`)** — see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
