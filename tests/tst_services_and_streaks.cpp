@@ -450,6 +450,8 @@ void TestServicesAndStreaks::testEmbeddedSvgIconsRenderNonEmptyPixels() {
         QStringLiteral(":/icons/ui/breathing.svg"),
         QStringLiteral(":/icons/ui/trophy.svg"),
         QStringLiteral(":/icons/ui/star_filled.svg"),
+        QStringLiteral(":/icons/companion.svg"),
+        QStringLiteral(":/icons/tor.svg"),
         QStringLiteral(":/icons/home.svg")
     };
     for (const QString& path : sampleIcons) {

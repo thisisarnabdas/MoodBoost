@@ -64,18 +64,15 @@ QVariant MoodListModel::data(const QModelIndex& index, int role) const {
     const MoodEntry& entry = m_items.at(index.row());
     const auto def = findMoodDefinition(entry.moodKey);
     const QString label = def ? def->label : entry.moodKey;
-    const QString emoji = def ? def->emoji : QString();
-    const QString iconPath = def ? def->iconPath : QStringLiteral(":/icons/moods/neutral.svg");
+    const QString emoji = def ? def->emoji : QStringLiteral("🙂");
     const QString localDtStr = entry.localDateTime().toString(QStringLiteral("yyyy-MM-dd HH:mm"));
 
     switch (role) {
     case Qt::DisplayRole:
         if (entry.note.trimmed().isEmpty()) {
-            return QStringLiteral("%1  (%2)").arg(label, localDtStr);
+            return QStringLiteral("%1 %2 (%3)").arg(emoji, label, localDtStr);
         }
-        return QStringLiteral("%1  (%2)\n%3").arg(label, localDtStr, entry.note.trimmed());
-    case Qt::DecorationRole:
-        return QIcon(iconPath);
+        return QStringLiteral("%1 %2 (%3)\n%4").arg(emoji, label, localDtStr, entry.note.trimmed());
     case Qt::ToolTipRole:
         return entry.note.trimmed().isEmpty() ? localDtStr : entry.note;
     case IdRole:

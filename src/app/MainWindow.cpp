@@ -756,7 +756,7 @@ void MainWindow::buildMainContainer()
     m_navSidebar->addItem(new QListWidgetItem(QIcon(QStringLiteral(":/icons/tasks.svg")), tr("To-Do & Focus")));
     m_navSidebar->addItem(new QListWidgetItem(QIcon(QStringLiteral(":/icons/games.svg")), tr("Mindfulness & Games")));
     m_navSidebar->addItem(new QListWidgetItem(QIcon(QStringLiteral(":/icons/companion.svg")), tr("AI Companion")));
-    m_navSidebar->addItem(new QListWidgetItem(QIcon(QStringLiteral(":/icons/companion.svg")), tr("Anonymous Chat (Tor)")));
+    m_navSidebar->addItem(new QListWidgetItem(QIcon(QStringLiteral(":/icons/tor.svg")), tr("Anonymous Chat (Tor)")));
     m_navSidebar->addItem(new QListWidgetItem(QIcon(QStringLiteral(":/icons/profile.svg")), tr("Profile & Settings")));
 
     m_viewStack = new QStackedWidget(splitter);

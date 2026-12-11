@@ -280,9 +280,7 @@ HomeWidget::HomeWidget(MoodRepository* moodRepo,
     int secondaryIdx = 0;
     for (int i = 0; i < defs.size(); ++i) {
         const auto& d = defs[i];
-        auto* btn = new QPushButton(d.label, moodCard);
-        btn->setIcon(QIcon(d.iconPath));
-        btn->setIconSize(QSize(20, 20));
+        auto* btn = new QPushButton(QStringLiteral("%1  %2").arg(d.emoji, d.label), moodCard);
         btn->setCheckable(true);
         btn->setProperty("mood", true);
         btn->setProperty("moodKey", d.key);
@@ -565,7 +563,7 @@ void HomeWidget::refreshDashboard()
     }
 
     if (const auto def = findMoodDefinition(latestKey)) {
-        m_suggestionsMoodBadge->setText(tr("Based on: %1").arg(def->label));
+        m_suggestionsMoodBadge->setText(tr("Based on: %1 %2").arg(def->emoji, def->label));
     } else {
         m_suggestionsMoodBadge->setText(tr("General wellness"));
     }

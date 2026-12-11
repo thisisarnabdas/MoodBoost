@@ -61,7 +61,7 @@ public:
         painter->setPen(QPen(border, selected ? 1.5 : 1.0));
         painter->drawRoundedRect(r, 10, 10);
 
-        const QIcon moodIcon = index.data(Qt::DecorationRole).value<QIcon>();
+        const QString emoji = index.data(MoodListModel::EmojiRole).toString();
         const QString label = index.data(MoodListModel::LabelRole).toString();
         const QString dtStr = index.data(MoodListModel::LocalDateTimeStringRole).toString();
         const QString note = index.data(MoodListModel::NoteRole).toString().trimmed();
@@ -74,24 +74,18 @@ public:
         headerFont.setBold(true);
         painter->setFont(headerFont);
         painter->setPen(option.palette.text().color());
+        const QString headerText = QStringLiteral("%1  %2").arg(emoji, label);
         const QFontMetrics hfm(headerFont);
-        const int rowH = qMax(20, hfm.height());
-        int textLeft = inner.left();
-        if (!moodIcon.isNull()) {
-            const QRect iconRect(inner.left(), y + (rowH - 20) / 2, 20, 20);
-            moodIcon.paint(painter, iconRect, Qt::AlignCenter);
-            textLeft += 28;
-        }
-        painter->drawText(QRect(textLeft, y, inner.width() / 2, rowH),
-                          Qt::AlignLeft | Qt::AlignVCenter, label);
+        painter->drawText(QRect(inner.left(), y, inner.width() / 2, hfm.height()),
+                          Qt::AlignLeft | Qt::AlignVCenter, headerText);
 
         QFont metaFont = option.font;
         metaFont.setPointSizeF(qMax(8.0, option.font.pointSizeF() - 1.0));
         painter->setFont(metaFont);
         painter->setPen(option.palette.placeholderText().color());
-        painter->drawText(QRect(inner.left(), y, inner.width(), rowH),
+        painter->drawText(QRect(inner.left(), y, inner.width(), hfm.height()),
                           Qt::AlignRight | Qt::AlignVCenter, dtStr);
-        y += rowH + 6;
+        y += hfm.height() + 6;
 
         painter->setFont(option.font);
         painter->setPen(option.palette.text().color());
@@ -230,9 +224,7 @@ MoodJournalWidget::MoodJournalWidget(MoodRepository* moodRepo,
     int secIdx = 0;
     for (int i = 0; i < defs.size(); ++i) {
         const auto& d = defs[i];
-        auto* btn = new QPushButton(d.label, loggerCard);
-        btn->setIcon(QIcon(d.iconPath));
-        btn->setIconSize(QSize(20, 20));
+        auto* btn = new QPushButton(QStringLiteral("%1  %2").arg(d.emoji, d.label), loggerCard);
         btn->setCheckable(true);
         btn->setProperty("mood", true);
         btn->setProperty("moodKey", d.key);
@@ -529,10 +521,9 @@ void MoodJournalWidget::onHistoryContextMenu(const QPoint& pos)
 
         dl->addWidget(new QLabel(tr("Mood:"), &dlg));
         auto* combo = new QComboBox(&dlg);
-        combo->setIconSize(QSize(18, 18));
         combo->setAccessibleName(tr("Select mood"));
         for (const auto& d : allMoodDefinitions()) {
-            combo->addItem(QIcon(d.iconPath), d.label, d.key);
+            combo->addItem(QStringLiteral("%1  %2").arg(d.emoji, d.label), d.key);
         }
         const int curIdx = combo->findData(entry.moodKey);
         if (curIdx >= 0) {
