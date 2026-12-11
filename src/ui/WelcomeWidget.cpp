@@ -34,7 +34,7 @@ WelcomeWidget::WelcomeWidget(VaultService* vaultService, QWidget* parent)
 
     colLayout->addSpacing(12);
 
-    auto* titleLbl = new QLabel(tr("Welcome to MoodBoost"), column);
+    auto* titleLbl = new QLabel(tr("Welcome to Moodboost"), column);
     titleLbl->setProperty("role", QStringLiteral("pageTitle"));
     titleLbl->setAlignment(Qt::AlignCenter);
     colLayout->addWidget(titleLbl);
@@ -66,12 +66,12 @@ WelcomeWidget::WelcomeWidget(VaultService* vaultService, QWidget* parent)
     openBtn->setProperty("primary", true);
     openBtn->setMinimumHeight(36);
     openBtn->setCursor(Qt::PointingHandCursor);
-    openBtn->setAccessibleName(tr("Open an existing MoodBoost encrypted vault file"));
+    openBtn->setAccessibleName(tr("Open an existing Moodboost encrypted vault file"));
 
     auto* createBtn = new QPushButton(tr("Create new vault…"), box);
     createBtn->setMinimumHeight(36);
     createBtn->setCursor(Qt::PointingHandCursor);
-    createBtn->setAccessibleName(tr("Create a new MoodBoost encrypted vault"));
+    createBtn->setAccessibleName(tr("Create a new Moodboost encrypted vault"));
 
     auto* importBtn = new QPushButton(tr("Import backup…"), box);
     importBtn->setMinimumHeight(36);
@@ -90,7 +90,7 @@ WelcomeWidget::WelcomeWidget(VaultService* vaultService, QWidget* parent)
     m_recentList = new QListWidget(box);
     m_recentList->setMaximumHeight(160);
     m_recentList->setCursor(Qt::PointingHandCursor);
-    m_recentList->setAccessibleName(tr("Recently opened MoodBoost vaults"));
+    m_recentList->setAccessibleName(tr("Recently opened Moodboost vaults"));
     boxLayout->addWidget(m_recentList);
 
     colLayout->addWidget(box);

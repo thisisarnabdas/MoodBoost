@@ -680,7 +680,7 @@ VaultResult VaultService::importBackup(const QString& sourceFilePath,
         std::memcmp(magic, kBackupMagic, 4) != 0 ||
         src.read(reinterpret_cast<char*>(&fmtBe), sizeof(fmtBe)) != sizeof(fmtBe) ||
         src.read(reinterpret_cast<char*>(&lenBe), sizeof(lenBe)) != sizeof(lenBe)) {
-        return {VaultStatus::InvalidMetadata, QStringLiteral("Not a valid MoodBoost .mbbackup file."), 0};
+        return {VaultStatus::InvalidMetadata, QStringLiteral("Not a valid Moodboost .mbbackup file."), 0};
     }
 
     const quint16 fmt = qFromBigEndian<quint16>(fmtBe);
@@ -829,7 +829,7 @@ VaultResult VaultService::importBackupToVaultFile(const QString& sourceFilePath,
         std::memcmp(magic, kBackupMagic, 4) != 0 ||
         src.read(reinterpret_cast<char*>(&fmtBe), sizeof(fmtBe)) != sizeof(fmtBe) ||
         src.read(reinterpret_cast<char*>(&lenBe), sizeof(lenBe)) != sizeof(lenBe)) {
-        return {VaultStatus::InvalidMetadata, QStringLiteral("Not a valid MoodBoost .mbbackup file."), 0};
+        return {VaultStatus::InvalidMetadata, QStringLiteral("Not a valid Moodboost .mbbackup file."), 0};
     }
 
     const quint16 fmt = qFromBigEndian<quint16>(fmtBe);

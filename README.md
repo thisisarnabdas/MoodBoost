@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="resources/icons/app_logo.svg" alt="MoodBoost Logo" width="112" height="112" />
+<img src="resources/icons/app_logo.svg" alt="Moodboost Logo" width="112" height="112" />
 
-# MoodBoost
+# Moodboost
 
 ### Your private, calm desktop space for daily well-being, with **Strong Vault Encryption**, a **100% On-Device AI Companion**, and **Anonymous Tor Community Chat**.
 
@@ -48,14 +48,14 @@
 ### <img src="resources/icons/readme/tor.svg" width="24" height="24" align="absmiddle" alt="" /> 1-Click Anonymous Community Chat over Tor
 > **Talk with others who care about daily well-being, completely anonymously, with no sign-up and no saved history.**
 
-- **Built-In Anonymity:** Join the shared MoodBoost community room privately over the **Tor** network using a random nickname (such as `CalmOwl482`) that is never connected to your real name or journal.
+- **Built-In Anonymity:** Join the shared Moodboost community room privately over the **Tor** network using a random nickname (such as `CalmOwl482`) that is never connected to your real name or journal.
 - **1-Click Setup:** Tor is bundled and ready to use. Just click once to start it or update to the latest official release automatically with live progress.
 - **No Trace Left Behind:** Messages stay only while you are chatting and disappear the moment you disconnect or lock your vault. No profiles, no sign-ups, and no stored chat logs.
 - **Always Your Choice:** Both the AI Companion and Anonymous Tor Chat stay **off by default** until you choose to turn them on in Settings.
 
 ---
 
-## <img src="resources/icons/readme/sparkles.svg" width="26" height="26" align="absmiddle" alt="" /> Everything Else Inside MoodBoost
+## <img src="resources/icons/readme/sparkles.svg" width="26" height="26" align="absmiddle" alt="" /> Everything Else Inside Moodboost
 
 | | Feature | What It Does for You |
 | :---: | :--- | :--- |
@@ -74,7 +74,7 @@
 | <img src="resources/icons/readme/palette.svg" width="24" height="24" alt="" /> | **Fits Right In:** Clean, clutter-free desktop design with **Automatic**, **Light**, and **Dark** themes that match your computer. |
 | <img src="resources/icons/readme/globe.svg" width="24" height="24" alt="" /> | **Speaks Your Language:** Available in **English**, **Español**, and **বাংলা (Bengali)** with adjustable text size from 85% to 150%. |
 | <img src="resources/icons/readme/care.svg" width="24" height="24" alt="" /> | **Gentle Care Built In:** Includes 300 uplifting daily affirmations, optional quiet daily check-in reminders, and quick access to crisis and support helplines across 12 countries. |
-| <img src="resources/icons/readme/offline.svg" width="24" height="24" alt="" /> | **Works Great Offline Too:** Your journal, mood charts, tasks, breathing exercises, gratitude prompts, AI Companion, and all 6 games work completely without internet. Whenever you are online, MoodBoost loads fresh mood-matched books, songs, speeches, and videos from the Internet Archive. |
+| <img src="resources/icons/readme/offline.svg" width="24" height="24" alt="" /> | **Works Great Offline Too:** Your journal, mood charts, tasks, breathing exercises, gratitude prompts, AI Companion, and all 6 games work completely without internet. Whenever you are online, Moodboost loads fresh mood-matched books, songs, speeches, and videos from the Internet Archive. |
 
 ---
 
@@ -84,7 +84,7 @@
 > **Your thoughts belong only to you.**
 > - **No accounts or cloud storage:** Your moods, notes, tasks, and favorites stay encrypted right on your own computer.
 > - **Password-protected vault:** Create a new vault, open an existing one, lock it with one click, or export an encrypted backup file whenever you want.
-> - **Zero tracking or ads:** MoodBoost never collects analytics, never shows ads, and never sells or shares your personal data.
+> - **Zero tracking or ads:** Moodboost never collects analytics, never shows ads, and never sells or shares your personal data.
 > - **You stay in control:** Optional features like the **On-Device AI Companion** and **Anonymous Tor Community Chat** stay completely turned off until you decide to turn them on in Settings.
 
 ---
@@ -100,8 +100,8 @@ Grab the latest ready-to-use release for your computer from the [**Releases**](h
 
 ```bash
 # Quick start on Linux
-chmod +x MoodBoost-*-x86_64.AppImage
-./MoodBoost-*-x86_64.AppImage
+chmod +x Moodboost-*-x86_64.AppImage
+./Moodboost-*-x86_64.AppImage
 ```
 
 ---

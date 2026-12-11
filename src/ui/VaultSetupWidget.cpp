@@ -42,7 +42,7 @@ VaultSetupWidget::VaultSetupWidget(VaultService* vaultService, QWidget* parent)
     colLayout->setContentsMargins(0, 0, 0, 0);
     colLayout->setSpacing(0);
 
-    auto* titleLbl = new QLabel(tr("Create MoodBoost Vault"), column);
+    auto* titleLbl = new QLabel(tr("Create Moodboost Vault"), column);
     titleLbl->setProperty("role", QStringLiteral("pageTitle"));
     colLayout->addWidget(titleLbl);
 

@@ -2,6 +2,7 @@
 #include "services/ThemeService.h"
 
 #include <QAbstractButton>
+#include <QAbstractScrollArea>
 #include <QAction>
 #include <QApplication>
 #include <QCoreApplication>
@@ -20,6 +21,7 @@
 #include <QPalette>
 #include <QPen>
 #include <QPixmapCache>
+#include <QPlainTextEdit>
 #include <QProxyStyle>
 #include <QPushButton>
 #include <QScrollArea>
@@ -29,6 +31,7 @@
 #include <QStyleOptionFrame>
 #include <QStyleOptionViewItem>
 #include <QSvgRenderer>
+#include <QTextEdit>
 #include <QWidget>
 #include <algorithm>
 #include <atomic>
@@ -184,6 +187,35 @@ public:
             painter->drawRect(r);
             painter->restore();
             return;
+        }
+
+        // Crisp visible border for QPlainTextEdit, QTextEdit, and scroll views (fixes dark-on-dark black border in Dark Mode)
+        if (element == PE_Frame && widget) {
+            const bool isTextInput = (qobject_cast<const QPlainTextEdit*>(widget) != nullptr)
+                                     || (qobject_cast<const QTextEdit*>(widget) != nullptr);
+            const auto* scrollArea = qobject_cast<const QAbstractScrollArea*>(widget);
+            if (isTextInput || (scrollArea && scrollArea->frameShape() != QFrame::NoFrame)) {
+                const bool enabled = (option->state & QStyle::State_Enabled);
+                const bool focused = isTextInput && (option->state & QStyle::State_HasFocus);
+                painter->save();
+                painter->setRenderHint(QPainter::Antialiasing, true);
+                const QRectF r = QRectF(option->rect).adjusted(0.75, 0.75, -0.75, -0.75);
+                QColor border;
+                qreal penWidth = 1.0;
+                if (focused && enabled) {
+                    border = m_dark ? QColor(QStringLiteral("#6CAC4D"))
+                                    : QColor(QStringLiteral("#5B8F22"));
+                    penWidth = 1.5;
+                } else {
+                    border = m_dark ? QColor(QStringLiteral("#505050"))
+                                    : QColor(QStringLiteral("#BDBDBD"));
+                }
+                painter->setBrush(Qt::NoBrush);
+                painter->setPen(QPen(border, penWidth));
+                painter->drawRoundedRect(r, 2.0, 2.0);
+                painter->restore();
+                return;
+            }
         }
 
         // KeePassXC crisp green focus outline on QLineEdit (matching the Unlock password box)

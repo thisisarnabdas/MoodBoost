@@ -214,7 +214,7 @@ void FeedbackDialog::onSendByEmail()
     if (body.isEmpty() && m_repo) {
         body = m_repo->formatAsPlainText();
     }
-    const QString subject = QStringLiteral("MoodBoost Feedback (%1, %2/5)")
+    const QString subject = QStringLiteral("Moodboost Feedback (%1, %2/5)")
                                 .arg(m_typeCombo->currentText())
                                 .arg(m_rating);
 

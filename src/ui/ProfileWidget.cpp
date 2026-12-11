@@ -379,7 +379,7 @@ ProfileWidget::ProfileWidget(VaultService* vaultService,
     torLayout->addWidget(m_torChatEnableCheck);
 
     auto* torDisc = new QLabel(
-        tr("Disabled by default. When enabled, MoodBoost routes all group chat traffic strictly through your local Tor SOCKS5 proxy to a Tor v3 .onion hidden service with zero clearnet fallback or local DNS leaks. Everyone automatically joins the fixed room %1 under a random anonymous alias, and messages stay in RAM only.")
+        tr("Disabled by default. When enabled, Moodboost connects you anonymously over Tor to the shared community room %1 under a random nickname, and messages are never saved.")
             .arg(TorChatService::fixedChannel()),
         torCard);
     torDisc->setProperty("role", QStringLiteral("muted"));
@@ -937,7 +937,7 @@ void ProfileWidget::onRemoveTorClicked()
     const auto confirm = QMessageBox::question(
         this,
         tr("Remove Built-in Tor"),
-        tr("Stop and delete MoodBoost's downloaded Tor files from disk?"),
+        tr("Stop and delete Moodboost's downloaded Tor files from disk?"),
         QMessageBox::Yes | QMessageBox::No,
         QMessageBox::No);
     if (confirm != QMessageBox::Yes) {
@@ -1146,7 +1146,7 @@ void ProfileWidget::onExportBackupClicked()
         this,
         tr("Export Encrypted Backup"),
         QStringLiteral("moodboost-backup.mbbackup"),
-        tr("MoodBoost Encrypted Backup (*.mbbackup)"));
+        tr("Moodboost Encrypted Backup (*.mbbackup)"));
     if (destPath.isEmpty()) {
         return;
     }
@@ -1206,7 +1206,7 @@ void ProfileWidget::onImportBackupClicked()
         this,
         tr("Select Encrypted Backup"),
         QString(),
-        tr("MoodBoost Encrypted Backup (*.mbbackup);;All Files (*)"));
+        tr("Moodboost Encrypted Backup (*.mbbackup);;All Files (*)"));
     if (srcPath.isEmpty()) {
         return;
     }
@@ -1320,7 +1320,7 @@ SettingsDialog::SettingsDialog(ProfileWidget* embeddedProfileSource,
                                QWidget* parent)
     : QDialog(parent)
 {
-    setWindowTitle(tr("MoodBoost Settings"));
+    setWindowTitle(tr("Moodboost Settings"));
     resize(780, 660);
 
     auto* root = new QVBoxLayout(this);

@@ -8,12 +8,14 @@
 #include "ui/PlayerWidget.h"
 
 #include <QApplication>
+#include <QClipboard>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFutureWatcher>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QKeySequence>
@@ -21,10 +23,14 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPixmapCache>
+#include <QPlainTextEdit>
 #include <QProgressDialog>
 #include <QPushButton>
 #include <QSplitter>
 #include <QStatusBar>
+#include <QSysInfo>
+#include <QTabWidget>
+#include <QTextBrowser>
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QtConcurrent/QtConcurrentRun>
@@ -50,7 +56,7 @@ MainWindow::MainWindow(VaultService* vaultService,
     , m_vaultService(vaultService)
     , m_themeService(themeService)
 {
-    setWindowTitle(tr("MoodBoost"));
+    setWindowTitle(tr("Moodboost"));
     setWindowIcon(QIcon(QStringLiteral(":/icons/app_logo.png")));
     resize(1100, 720);
     setMinimumSize(840, 580);
@@ -69,10 +75,10 @@ MainWindow::MainWindow(VaultService* vaultService,
     // System tray icon (generic notifications only, never sensitive data §4.4)
     if (QSystemTrayIcon::isSystemTrayAvailable()) {
         m_trayIcon = new QSystemTrayIcon(QIcon(QStringLiteral(":/icons/app_logo.png")), this);
-        m_trayIcon->setToolTip(tr("MoodBoost"));
+        m_trayIcon->setToolTip(tr("Moodboost"));
 
         auto* trayMenu = new QMenu(this);
-        auto* showAct = trayMenu->addAction(tr("Open MoodBoost"));
+        auto* showAct = trayMenu->addAction(tr("Open Moodboost"));
         auto* lockAct = trayMenu->addAction(tr("Lock Vault"));
         trayMenu->addSeparator();
         auto* quitAct = trayMenu->addAction(tr("Quit"));
@@ -289,7 +295,7 @@ void MainWindow::buildMenuBar()
 
     helpMenu->addSeparator();
 
-    auto* aboutAct = helpMenu->addAction(tr("&About MoodBoost & Licenses…"));
+    auto* aboutAct = helpMenu->addAction(tr("&About Moodboost…"));
     connect(aboutAct, &QAction::triggered, this, &MainWindow::onOpenAboutDialog);
 }
 
@@ -346,8 +352,8 @@ bool MainWindow::initializeStartupFlow()
         QMessageBox::critical(
             this,
             tr("Encryption Verification Failed"),
-            tr("MoodBoost could not verify SQLCipher database encryption (PRAGMA cipher_version failed). "
-               "Startup has been aborted to protect your privacy."));
+            tr("Moodboost could not verify database encryption on startup. "
+               "Startup has been stopped to protect your privacy."));
         return false;
     }
 
@@ -357,7 +363,7 @@ bool MainWindow::initializeStartupFlow()
     if (m_vaultService && m_vaultService->vaultExists()) {
         m_unlockWidget->prepareForShow();
         m_rootStack->setCurrentWidget(m_unlockWidget);
-        setWindowTitle(tr("%1 [Locked] - MoodBoost").arg(dbName));
+        setWindowTitle(tr("%1 [Locked] - Moodboost").arg(dbName));
         updateUnlockedMenuState(false);
         statusBar()->showMessage(tr("Vault locked"));
     } else {
@@ -375,7 +381,7 @@ void MainWindow::showWelcomeScreen()
         m_welcomeWidget->refreshRecentVaults();
         m_rootStack->setCurrentWidget(m_welcomeWidget);
     }
-    setWindowTitle(tr("MoodBoost"));
+    setWindowTitle(tr("Moodboost"));
     updateUnlockedMenuState(false);
     statusBar()->showMessage(tr("No vault open"));
 }
@@ -388,9 +394,9 @@ void MainWindow::onCreateNewVault()
     const QString defaultFile = QDir(m_vaultService->dataDirectory()).filePath(QStringLiteral("moodboost.db"));
     const QString chosenPath = QFileDialog::getSaveFileName(
         this,
-        tr("Create New MoodBoost Vault"),
+        tr("Create New Moodboost Vault"),
         defaultFile,
-        tr("MoodBoost Encrypted Vault (*.db)"));
+        tr("Moodboost Encrypted Vault (*.db)"));
     if (chosenPath.isEmpty()) {
         return;
     }
@@ -401,7 +407,7 @@ void MainWindow::onCreateNewVault()
     m_vaultService->setVaultFilePath(chosenPath);
     m_setupWidget->resetForm();
     m_rootStack->setCurrentWidget(m_setupWidget);
-    setWindowTitle(tr("%1 [New] - MoodBoost").arg(QFileInfo(chosenPath).fileName()));
+    setWindowTitle(tr("%1 [New] - Moodboost").arg(QFileInfo(chosenPath).fileName()));
     updateUnlockedMenuState(false);
     statusBar()->showMessage(tr("Creating new encrypted vault"));
 }
@@ -413,9 +419,9 @@ void MainWindow::onOpenExistingVault()
     }
     const QString path = QFileDialog::getOpenFileName(
         this,
-        tr("Open Existing MoodBoost Vault"),
+        tr("Open Existing Moodboost Vault"),
         m_vaultService->dataDirectory(),
-        tr("MoodBoost Encrypted Vault (*.db);;All Files (*)"));
+        tr("Moodboost Encrypted Vault (*.db);;All Files (*)"));
     if (path.isEmpty()) {
         return;
     }
@@ -448,7 +454,7 @@ void MainWindow::onOpenVaultAtPath(const QString& dbFilePath)
     }
     m_unlockWidget->prepareForShow();
     m_rootStack->setCurrentWidget(m_unlockWidget);
-    setWindowTitle(tr("%1 [Locked] - MoodBoost").arg(QFileInfo(dbFilePath).fileName()));
+    setWindowTitle(tr("%1 [Locked] - Moodboost").arg(QFileInfo(dbFilePath).fileName()));
     updateUnlockedMenuState(false);
     statusBar()->showMessage(tr("Vault locked"));
 }
@@ -469,7 +475,7 @@ void MainWindow::onExportVaultBackup()
         this,
         tr("Export Encrypted Vault Backup"),
         QStringLiteral("moodboost-backup.mbbackup"),
-        tr("MoodBoost Encrypted Backup (*.mbbackup)"));
+        tr("Moodboost Encrypted Backup (*.mbbackup)"));
     if (destPath.isEmpty()) {
         return;
     }
@@ -544,7 +550,7 @@ void MainWindow::onImportVaultBackup()
         this,
         tr("Select Encrypted Vault Backup"),
         QString(),
-        tr("MoodBoost Encrypted Backup (*.mbbackup);;All Files (*)"));
+        tr("Moodboost Encrypted Backup (*.mbbackup);;All Files (*)"));
     if (srcPath.isEmpty()) {
         return;
     }
@@ -556,7 +562,7 @@ void MainWindow::onImportVaultBackup()
             this,
             tr("Choose Destination Vault File"),
             defaultDest,
-            tr("MoodBoost Encrypted Vault (*.db)"));
+            tr("Moodboost Encrypted Vault (*.db)"));
         if (destDbPath.isEmpty()) {
             return;
         }
@@ -714,7 +720,7 @@ void MainWindow::onVaultReady()
     const QString dbName = !m_vaultService->databaseFilePath().isEmpty()
                                ? QFileInfo(m_vaultService->databaseFilePath()).fileName()
                                : QStringLiteral("moodboost.db");
-    setWindowTitle(tr("%1 - MoodBoost").arg(dbName));
+    setWindowTitle(tr("%1 - Moodboost").arg(dbName));
     statusBar()->showMessage(tr("Vault unlocked (Encrypted)"));
 }
 
@@ -869,7 +875,7 @@ void MainWindow::buildMainContainer()
     connect(m_tasksWidget, &TasksWidget::focusPhaseCompleted, this, [this](const QString& msg) {
         showTransientBanner(msg);
         if (m_trayIcon && m_trayIcon->isVisible() && m_settingsRepo && m_settingsRepo->notificationsEnabled()) {
-            m_trayIcon->showMessage(tr("MoodBoost Focus"), msg, QSystemTrayIcon::Information, 5000);
+            m_trayIcon->showMessage(tr("Moodboost Focus"), msg, QSystemTrayIcon::Information, 5000);
         }
     });
 
@@ -993,11 +999,11 @@ void MainWindow::executeLockSequence()
     if (m_vaultService && m_vaultService->vaultExists()) {
         m_unlockWidget->prepareForShow();
         m_rootStack->setCurrentWidget(m_unlockWidget);
-        setWindowTitle(tr("%1 [Locked] - MoodBoost").arg(dbName));
+        setWindowTitle(tr("%1 [Locked] - Moodboost").arg(dbName));
     } else {
         m_setupWidget->resetForm();
         m_rootStack->setCurrentWidget(m_setupWidget);
-        setWindowTitle(tr("New Vault - MoodBoost"));
+        setWindowTitle(tr("New Vault - Moodboost"));
     }
 }
 
@@ -1082,21 +1088,135 @@ void MainWindow::onOpenFeedbackDialog()
 
 void MainWindow::onOpenAboutDialog()
 {
-    QMessageBox::about(
-        this,
-        tr("About MoodBoost"),
-        tr("<h3>MoodBoost 2.0.0</h3>"
-           "<p>Your private, encrypted desktop wellness companion with a mood journal, Internet Archive library, "
-           "mindfulness tools, relaxing offline games, an optional on-device AI companion, and optional anonymous Tor community chat.</p>"
-           "<p><b>Copyright:</b> Copyright (C) 2026 Arnab Das.<br>"
-           "<b>License:</b> GNU General Public License v3.0 or later (GPL-3.0-or-later).</p>"
-           "<p><b>Third-Party Open-Source Components:</b><br>"
-           "• Qt 6 (LGPLv3 / GPLv3)<br>"
-           "• SQLCipher &amp; SQLiteCpp (BSD / MIT)<br>"
-           "• Botan Cryptography Library (BSD-2-Clause)<br>"
-           "• llama.cpp / GGML (MIT)<br>"
-           "• Tor Expert Bundle (BSD-3-Clause)<br>"
-           "• Free books, audio &amp; media via Internet Archive (archive.org)</p>"));
+    QDialog dlg(this);
+    dlg.setWindowTitle(tr("About Moodboost"));
+    dlg.setMinimumSize(520, 420);
+
+    auto* root = new QVBoxLayout(&dlg);
+    root->setContentsMargins(20, 18, 20, 16);
+    root->setSpacing(14);
+
+    // Header: App Logo + Title & Version
+    auto* headerRow = new QHBoxLayout();
+    headerRow->setSpacing(14);
+    auto* logoLbl = new QLabel(&dlg);
+    logoLbl->setPixmap(QIcon(QStringLiteral(":/icons/app_logo.png")).pixmap(56, 56));
+    logoLbl->setFixedSize(56, 56);
+    headerRow->addWidget(logoLbl, 0, Qt::AlignVCenter);
+
+    auto* titleCol = new QVBoxLayout();
+    titleCol->setSpacing(2);
+    auto* nameLbl = new QLabel(tr("Moodboost"), &dlg);
+    nameLbl->setProperty("role", QStringLiteral("dialogTitle"));
+    titleCol->addWidget(nameLbl);
+
+    auto* verLbl = new QLabel(tr("Version %1").arg(QStringLiteral(MOODBOOST_VERSION)), &dlg);
+    verLbl->setProperty("role", QStringLiteral("muted"));
+    titleCol->addWidget(verLbl);
+    headerRow->addLayout(titleCol, 1);
+    root->addLayout(headerRow);
+
+    // 3-Tab KeePassXC-Style About Tabs: About | Contributors | Debug Info
+    auto* tabs = new QTabWidget(&dlg);
+
+    // Tab 1: About
+    auto* aboutPage = new QWidget(tabs);
+    auto* aboutLayout = new QVBoxLayout(aboutPage);
+    aboutLayout->setContentsMargins(14, 14, 14, 14);
+    aboutLayout->setSpacing(10);
+
+    auto* aboutBrowser = new QTextBrowser(aboutPage);
+    aboutBrowser->setOpenExternalLinks(true);
+    aboutBrowser->setFrameShape(QFrame::NoFrame);
+    aboutBrowser->setHtml(
+        tr("<p><b>Moodboost</b> is a private, encrypted desktop wellness companion with a mood journal, "
+           "Internet Archive wellness library, mindfulness tools, relaxing offline games, an optional "
+           "on-device AI companion, and optional anonymous Tor community chat.</p>"
+           "<p><b>Copyright:</b> Copyright (C) 2026 Arnab Das.</p>"
+           "<p><b>License:</b> Distributed under the GNU General Public License v3.0 or later (GPL-3.0-or-later).</p>"
+           "<p><b>Project Home:</b> <a href=\"https://github.com/thisisarnabdas/MoodBoost\">"
+           "https://github.com/thisisarnabdas/MoodBoost</a></p>"));
+    aboutLayout->addWidget(aboutBrowser, 1);
+    tabs->addTab(aboutPage, tr("About"));
+
+    // Tab 2: Contributors
+    auto* contribPage = new QWidget(tabs);
+    auto* contribLayout = new QVBoxLayout(contribPage);
+    contribLayout->setContentsMargins(14, 14, 14, 14);
+    contribLayout->setSpacing(10);
+
+    auto* contribBrowser = new QTextBrowser(contribPage);
+    contribBrowser->setOpenExternalLinks(true);
+    contribBrowser->setFrameShape(QFrame::NoFrame);
+    contribBrowser->setHtml(
+        tr("<p><b>Creator &amp; Lead Developer</b><br>"
+           "Arnab Das</p>"
+           "<p><b>Open-Source Projects &amp; Libraries</b></p>"
+           "<ul>"
+           "<li><b>Qt 6</b> (LGPLv3 / GPLv3)</li>"
+           "<li><b>SQLCipher &amp; SQLiteCpp</b> (BSD / MIT)</li>"
+           "<li><b>Botan Cryptography Library</b> (BSD-2-Clause)</li>"
+           "<li><b>llama.cpp / GGML</b> (MIT)</li>"
+           "<li><b>Tor Expert Bundle</b> (BSD-3-Clause)</li>"
+           "<li><b>Internet Archive</b> (archive.org open-license books, audio &amp; media)</li>"
+           "</ul>"));
+    contribLayout->addWidget(contribBrowser, 1);
+    tabs->addTab(contribPage, tr("Contributors"));
+
+    // Tab 3: Debug Info
+    auto* debugPage = new QWidget(tabs);
+    auto* debugLayout = new QVBoxLayout(debugPage);
+    debugLayout->setContentsMargins(14, 14, 14, 14);
+    debugLayout->setSpacing(10);
+
+    QString cipherVer;
+    Database::verifySqlCipherLinked(&cipherVer);
+    const VaultUiPrefs uiPrefs = m_themeService ? m_themeService->currentPrefs() : VaultUiPrefs{};
+    const QString debugText = QStringLiteral(
+        "Moodboost %1\n"
+        "Qt: %2 (Platform: %3)\n"
+        "OS: %4 (%5)\n"
+        "SQLCipher: %6\n"
+        "Theme: %7 (Effective: %8)\n"
+        "Text Scale: %9%\n"
+        "Language: %10\n")
+        .arg(QStringLiteral(MOODBOOST_VERSION),
+             QString::fromLatin1(qVersion()),
+             QGuiApplication::platformName(),
+             QSysInfo::prettyProductName(),
+             QSysInfo::currentCpuArchitecture(),
+             cipherVer.isEmpty() ? QStringLiteral("Unavailable") : cipherVer,
+             uiPrefs.theme,
+             (m_themeService && m_themeService->isEffectiveDark()) ? QStringLiteral("dark") : QStringLiteral("light"),
+             QString::number(uiPrefs.textScale),
+             uiPrefs.language);
+
+    auto* debugEdit = new QPlainTextEdit(debugPage);
+    debugEdit->setReadOnly(true);
+    debugEdit->setPlainText(debugText);
+    debugLayout->addWidget(debugEdit, 1);
+
+    auto* copyRow = new QHBoxLayout();
+    copyRow->addStretch(1);
+    auto* copyBtn = new QPushButton(tr("Copy to Clipboard"), debugPage);
+    copyBtn->setCursor(Qt::PointingHandCursor);
+    connect(copyBtn, &QPushButton::clicked, &dlg, [debugText, copyBtn]() {
+        if (QClipboard* cb = QGuiApplication::clipboard()) {
+            cb->setText(debugText);
+            copyBtn->setText(QObject::tr("Copied!"));
+        }
+    });
+    copyRow->addWidget(copyBtn);
+    debugLayout->addLayout(copyRow);
+    tabs->addTab(debugPage, tr("Debug Info"));
+
+    root->addWidget(tabs, 1);
+
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dlg);
+    connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::accept);
+    root->addWidget(buttons);
+
+    dlg.exec();
 }
 
 void MainWindow::showTransientBanner(const QString& message)

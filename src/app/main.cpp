@@ -61,6 +61,7 @@ int main(int argc, char* argv[])
 
     QApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("MoodBoost"));
+    app.setApplicationDisplayName(QStringLiteral("Moodboost"));
     app.setApplicationVersion(QStringLiteral("2.0.0"));
     app.setOrganizationName(QStringLiteral("MoodBoost"));
     app.setDesktopFileName(QStringLiteral("io.moodboost.MoodBoost"));

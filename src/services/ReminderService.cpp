@@ -67,7 +67,7 @@ void ReminderService::checkNow(const QDate& today, const QTime& now) {
     const QString genericMessage = tr("Time for your daily check-in.");
 
     if (m_trayIcon && QSystemTrayIcon::isSystemTrayAvailable() && QSystemTrayIcon::supportsMessages()) {
-        m_trayIcon->showMessage(tr("MoodBoost"), genericMessage, QSystemTrayIcon::Information, 5000);
+        m_trayIcon->showMessage(tr("Moodboost"), genericMessage, QSystemTrayIcon::Information, 5000);
     } else {
         emit inAppReminderBannerRequested(genericMessage);
         QApplication::alert(nullptr);

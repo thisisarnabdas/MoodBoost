@@ -100,7 +100,7 @@ QString PromptBuilder::buildCompanionSystemPrompt(bool useNoThink,
         sys += QStringLiteral("/no_think\n");
     }
     sys += QStringLiteral(
-        "You are MoodBoost Companion, an offline, privacy-first AI wellness assistant. "
+        "You are Moodboost Companion, an offline, privacy-first AI wellness assistant. "
         "Keep replies warm, grounded, and brief (2 to 5 sentences). "
         "Never diagnose medical or mental health conditions, never prescribe or advise changing medication, "
         "and never claim to be human or a licensed therapist. "

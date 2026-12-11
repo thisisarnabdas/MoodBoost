@@ -92,7 +92,7 @@ SupportWidget::SupportWidget(SettingsRepository* settingsRepo, QWidget* parent)
     auto* discLayout = new QVBoxLayout(disclaimerBanner);
     discLayout->setContentsMargins(16, 12, 16, 12);
     auto* discLabel = new QLabel(
-        tr("MoodBoost is not a medical or emergency service. If you are in danger or thinking about harming yourself, contact local emergency services now."),
+        tr("Moodboost is not a medical or emergency service. If you are in danger or thinking about harming yourself, contact local emergency services now."),
         disclaimerBanner);
     discLabel->setWordWrap(true);
     QFont df = discLabel->font();

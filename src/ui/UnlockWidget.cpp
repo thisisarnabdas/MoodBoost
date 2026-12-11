@@ -32,7 +32,7 @@ UnlockWidget::UnlockWidget(VaultService* vaultService, QWidget* parent)
     colLayout->setContentsMargins(0, 0, 0, 0);
     colLayout->setSpacing(0);
 
-    auto* titleLbl = new QLabel(tr("Unlock MoodBoost Vault"), column);
+    auto* titleLbl = new QLabel(tr("Unlock Moodboost Vault"), column);
     titleLbl->setProperty("role", QStringLiteral("pageTitle"));
     colLayout->addWidget(titleLbl);
 

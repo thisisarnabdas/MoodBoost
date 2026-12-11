@@ -21,10 +21,10 @@ SplashWidget::SplashWidget(QWidget* parent)
     auto* logoLabel = new QLabel(this);
     logoLabel->setAlignment(Qt::AlignCenter);
     logoLabel->setPixmap(QIcon(QStringLiteral(":/icons/app_logo.png")).pixmap(88, 88));
-    logoLabel->setAccessibleName(tr("MoodBoost logo"));
+    logoLabel->setAccessibleName(tr("Moodboost logo"));
     centerBox->addWidget(logoLabel);
 
-    auto* titleLabel = new QLabel(tr("MoodBoost"), this);
+    auto* titleLabel = new QLabel(tr("Moodboost"), this);
     titleLabel->setAlignment(Qt::AlignCenter);
     QFont titleFont = titleLabel->font();
     titleFont.setPointSize(24);
