@@ -170,20 +170,21 @@ jobs:
             build/MoodBoost-*-Windows-x64-Setup.exe.sha256
 
   build-linux-appimage:
-    name: Linux x86_64 AppImage (Arch Linux)
+    name: Linux x86_64 Anylinux AppImage (Arch Linux + quick-sharun)
     runs-on: ubuntu-latest
     container:
       image: archlinux:latest
 
     steps:
-      - name: Initialize Pacman & Install Build Dependencies (Arch Linux)
+      - name: Initialize Pacman & Install Build/Runtime Dependencies (Arch Linux)
         run: |
           pacman-key --init
           pacman -Syu --noconfirm --needed \
-            base-devel cmake ninja pkgconf git curl file patchelf python tar gzip \
-            desktop-file-utils fuse2 mesa vulkan-headers \
+            base-devel cmake ninja pkgconf git curl wget file patchelf python tar gzip \
+            strace xorg-server-xvfb zsync desktop-file-utils \
             qt6-base qt6-multimedia qt6-multimedia-ffmpeg qt6-tools \
-            sqlcipher openssl botan llama-cpp
+            qt6ct kvantum lxqt-qtplugin \
+            sqlcipher openssl botan llama-cpp tor
 
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -200,76 +201,57 @@ jobs:
         run: |
           QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure -V
 
-      - name: Assemble AppDir & Bundle Latest Official Linux Tor
+      - name: Install MoodBoost into /usr & Apply Debloated Packages
         run: |
-          mkdir -p AppDir/usr/bin \
-                   AppDir/usr/lib \
-                   AppDir/usr/share/applications \
-                   AppDir/usr/share/icons/hicolor/256x256/apps \
-                   AppDir/usr/share/metainfo
+          install -Dm755 build/moodboost /usr/bin/moodboost
+          install -Dm644 packaging/linux/io.moodboost.MoodBoost.desktop /usr/share/applications/io.moodboost.MoodBoost.desktop
+          install -Dm644 resources/icons/app_logo.png /usr/share/icons/hicolor/256x256/apps/moodboost.png
+          install -Dm644 packaging/linux/io.moodboost.MoodBoost.metainfo.xml /usr/share/metainfo/io.moodboost.MoodBoost.metainfo.xml
 
-          install -m 755 build/moodboost AppDir/usr/bin/moodboost
-          install -m 644 packaging/linux/io.moodboost.MoodBoost.desktop AppDir/usr/share/applications/io.moodboost.MoodBoost.desktop
-          install -m 644 resources/icons/app_logo.png AppDir/usr/share/icons/hicolor/256x256/apps/moodboost.png
-          install -m 644 packaging/linux/io.moodboost.MoodBoost.metainfo.xml AppDir/usr/share/metainfo/io.moodboost.MoodBoost.metainfo.xml
+          # Install debloated Arch packages last (per Anylinux-AppImages AGENTS.md)
+          # Avoids fat libLLVM/libgallium bloat and keeps the DwarFS AppImage compact
+          wget -qO /tmp/get-debloated-pkgs.sh \
+            https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/refs/heads/main/useful-tools/get-debloated-pkgs.sh
+          chmod +x /tmp/get-debloated-pkgs.sh
+          /tmp/get-debloated-pkgs.sh --add-common --prefer-nano
 
-          # Copy llama/ggml shared libs & dynamic CPU backend plugins (from system or FetchContent build)
-          find build -maxdepth 5 \( -type f -o -type l \) \( -name "libllama*.so*" -o -name "libggml*.so*" \) -exec cp -a {} AppDir/usr/lib/ \; || true
-          cp -a /usr/lib/libggml-cpu*.so* AppDir/usr/bin/ 2>/dev/null || true
-          cp -a /usr/lib/libggml-cpu*.so* AppDir/usr/lib/ 2>/dev/null || true
-
-          # Download & SHA-256 verify the latest official Linux x86_64 Tor Expert Bundle
-          TOR_VER=$(curl -fsSL https://aus1.torproject.org/torbrowser/update_3/release/downloads.json | python3 -c "import sys, json; print(json.load(sys.stdin)['version'])")
-          TOR_ARCHIVE="tor-expert-bundle-linux-x86_64-${TOR_VER}.tar.gz"
-          TOR_URL="https://archive.torproject.org/tor-package-archive/torbrowser/${TOR_VER}/${TOR_ARCHIVE}"
-          SHA_URL="https://archive.torproject.org/tor-package-archive/torbrowser/${TOR_VER}/sha256sums-signed-build.txt"
-
-          EXPECTED_SHA=$(curl -fsSL "$SHA_URL" | awk -v f="$TOR_ARCHIVE" '$2 == f || $2 == "*"f {print tolower($1); exit}')
-          test -n "$EXPECTED_SHA"
-          curl -fsSL "$TOR_URL" -o "/tmp/${TOR_ARCHIVE}"
-          ACTUAL_SHA=$(sha256sum "/tmp/${TOR_ARCHIVE}" | awk '{print tolower($1)}')
-          if [ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]; then
-            echo "Tor SHA-256 mismatch: expected $EXPECTED_SHA, got $ACTUAL_SHA"
-            exit 1
-          fi
-
-          mkdir -p AppDir/usr/bin/tor
-          tar -xzf "/tmp/${TOR_ARCHIVE}" -C AppDir/usr/bin/tor
-          printf '%s' "$TOR_VER" > AppDir/usr/bin/tor/installed_version.txt
-          rm -f "/tmp/${TOR_ARCHIVE}"
-
-      - name: Build Linux x86_64 AppImage
+      - name: Package & Test Anylinux AppImage with quick-sharun
         env:
-          QMAKE: /usr/bin/qmake6
-          NO_STRIP: "true"
-          EXTRA_QT_PLUGINS: "tls;multimedia;networkinformation;imageformats;platforms"
-          LD_LIBRARY_PATH: "${{ github.workspace }}/AppDir/usr/lib"
-          OUTPUT: "MoodBoost-${{ env.APP_VERSION }}-x86_64.AppImage"
+          ARCH: x86_64
+          VERSION: "${{ env.APP_VERSION }}"
+          OUTPATH: "${{ github.workspace }}/dist"
+          OUTNAME: "MoodBoost-${{ env.APP_VERSION }}-anylinux-x86_64.AppImage"
+          ADD_HOOKS: "self-updater.hook"
+          UPINFO: "gh-releases-zsync|${{ github.repository_owner }}|${{ github.event.repository.name }}|latest|*x86_64.AppImage.zsync"
+          DESKTOP: "/usr/share/applications/io.moodboost.MoodBoost.desktop"
+          ICON: "/usr/share/icons/hicolor/256x256/apps/moodboost.png"
+          MAIN_BIN: "moodboost"
         run: |
-          curl -fsSL -o linuxdeploy-x86_64.AppImage \
-            https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
-          curl -fsSL -o linuxdeploy-plugin-qt-x86_64.AppImage \
-            https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
-          chmod +x linuxdeploy-x86_64.AppImage linuxdeploy-plugin-qt-x86_64.AppImage
-          export PATH="$PWD:$PATH"
+          mkdir -p "$OUTPATH"
+          wget -qO ./quick-sharun \
+            https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/refs/heads/main/useful-tools/quick-sharun.sh
+          chmod +x ./quick-sharun
 
-          ./linuxdeploy-x86_64.AppImage --appimage-extract-and-run \
-            --appdir AppDir \
-            --desktop-file AppDir/usr/share/applications/io.moodboost.MoodBoost.desktop \
-            --icon-file AppDir/usr/share/icons/hicolor/256x256/apps/moodboost.png \
-            --plugin qt \
-            --output appimage
+          # Deploy MoodBoost, bundled Tor binary + GeoIP data, and llama.cpp/GGML backends via quick-sharun
+          ./quick-sharun /usr/bin/moodboost /usr/bin/tor /usr/share/tor /usr/lib/libggml*.so*
 
-          ls -lh "$OUTPUT"
-          sha256sum "$OUTPUT" > "${OUTPUT}.sha256"
+          # Build DwarFS + uruntime portable Anylinux AppImage
+          ./quick-sharun --make-appimage
+
+          # Smoke-test the produced AppImage inside xvfb-run
+          ./quick-sharun --test ./dist/*.AppImage
+
+          ls -lh "$OUTPATH"
+          (cd "$OUTPATH" && sha256sum "$OUTNAME" > "${OUTNAME}.sha256")
 
       - name: Upload Linux AppImage Artifact
         uses: actions/upload-artifact@v4
         with:
           name: MoodBoost-Linux-x86_64-AppImage
           path: |
-            MoodBoost-*-x86_64.AppImage
-            MoodBoost-*-x86_64.AppImage.sha256
+            dist/MoodBoost-*-x86_64.AppImage
+            dist/MoodBoost-*-x86_64.AppImage.zsync
+            dist/MoodBoost-*-x86_64.AppImage.sha256
 
   release:
     name: Publish GitHub Release
@@ -303,4 +285,5 @@ jobs:
           files: |
             release-assets/MoodBoost-*-Windows-x64-Setup.exe
             release-assets/MoodBoost-*-x86_64.AppImage
+            release-assets/MoodBoost-*-x86_64.AppImage.zsync
             release-assets/SHA256SUMS.txt
