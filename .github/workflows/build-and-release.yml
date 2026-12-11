@@ -170,54 +170,27 @@ jobs:
             build/MoodBoost-*-Windows-x64-Setup.exe.sha256
 
   build-linux-appimage:
-    name: Linux x86_64 AppImage
-    runs-on: ubuntu-24.04
+    name: Linux x86_64 AppImage (Arch Linux)
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
 
     steps:
+      - name: Initialize Pacman & Install Build Dependencies (Arch Linux)
+        run: |
+          pacman-key --init
+          pacman -Syu --noconfirm --needed \
+            base-devel cmake ninja pkgconf git curl file patchelf python tar gzip \
+            desktop-file-utils fuse2 mesa vulkan-headers \
+            qt6-base qt6-multimedia qt6-multimedia-ffmpeg qt6-tools \
+            sqlcipher openssl botan llama-cpp
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Build Dependencies (Qt 6 & SQLCipher)
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            build-essential cmake ninja-build pkg-config git curl file patchelf python3 \
-            desktop-file-utils libfuse2t64 libgl1-mesa-dev \
-            qt6-base-dev qt6-base-dev-tools qt6-multimedia-dev qt6-l10n-tools \
-            qt6-tools-dev-tools libqt6multimediawidgets6 qmake6 \
-            libsqlcipher-dev libssl-dev \
-            libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
-            libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 \
-            libxcb-xinerama0
-
-      - name: Cache Minimal Botan 3 Static Build
-        id: cache-botan
-        uses: actions/cache@v4
-        with:
-          path: /opt/botan3
-          key: botan3-3.6.1-ubuntu-24.04-minimal
-
-      - name: Build Minimal Botan 3 (Argon2id + System_RNG)
-        if: steps.cache-botan.outputs.cache-hit != 'true'
-        run: |
-          curl -fsSL https://botan.randombit.net/releases/Botan-3.6.1.tar.xz -o /tmp/Botan-3.6.1.tar.xz
-          tar -xf /tmp/Botan-3.6.1.tar.xz -C /tmp
-          cd /tmp/Botan-3.6.1
-          python3 ./configure.py \
-            --prefix=/opt/botan3 \
-            --minimized-build \
-            --enable-modules=argon2,argon2pwhash,system_rng \
-            --build-targets=static \
-            --no-install-python-module \
-            --without-documentation
-          make -j"$(nproc)"
-          sudo make install
-          rm -rf /tmp/Botan-3.6.1 /tmp/Botan-3.6.1.tar.xz
-
       - name: Configure & Build (Release)
         run: |
-          export CMAKE_PREFIX_PATH="/opt/botan3:${CMAKE_PREFIX_PATH:-}"
-          export PKG_CONFIG_PATH="/opt/botan3/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
+          git config --global --add safe.directory '*'
           cmake -S . -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX=/usr
@@ -230,6 +203,7 @@ jobs:
       - name: Assemble AppDir & Bundle Latest Official Linux Tor
         run: |
           mkdir -p AppDir/usr/bin \
+                   AppDir/usr/lib \
                    AppDir/usr/share/applications \
                    AppDir/usr/share/icons/hicolor/256x256/apps \
                    AppDir/usr/share/metainfo
@@ -239,9 +213,10 @@ jobs:
           install -m 644 resources/icons/app_logo.png AppDir/usr/share/icons/hicolor/256x256/apps/moodboost.png
           install -m 644 packaging/linux/io.moodboost.MoodBoost.metainfo.xml AppDir/usr/share/metainfo/io.moodboost.MoodBoost.metainfo.xml
 
-          # Copy any shared llama/ggml libraries (and symlinks) built by FetchContent into AppDir/usr/lib
-          mkdir -p AppDir/usr/lib
+          # Copy llama/ggml shared libs & dynamic CPU backend plugins (from system or FetchContent build)
           find build -maxdepth 5 \( -type f -o -type l \) \( -name "libllama*.so*" -o -name "libggml*.so*" \) -exec cp -a {} AppDir/usr/lib/ \; || true
+          cp -a /usr/lib/libggml-cpu*.so* AppDir/usr/bin/ 2>/dev/null || true
+          cp -a /usr/lib/libggml-cpu*.so* AppDir/usr/lib/ 2>/dev/null || true
 
           # Download & SHA-256 verify the latest official Linux x86_64 Tor Expert Bundle
           TOR_VER=$(curl -fsSL https://aus1.torproject.org/torbrowser/update_3/release/downloads.json | python3 -c "import sys, json; print(json.load(sys.stdin)['version'])")
@@ -266,6 +241,7 @@ jobs:
       - name: Build Linux x86_64 AppImage
         env:
           QMAKE: /usr/bin/qmake6
+          NO_STRIP: "true"
           EXTRA_QT_PLUGINS: "tls;multimedia;networkinformation;imageformats;platforms"
           LD_LIBRARY_PATH: "${{ github.workspace }}/AppDir/usr/lib"
           OUTPUT: "MoodBoost-${{ env.APP_VERSION }}-x86_64.AppImage"
