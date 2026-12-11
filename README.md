@@ -4,10 +4,11 @@
 
 # 🌿 MoodBoost
 
-### Your private, calm desktop space for daily well-being — with a **100% On-Device AI Companion** & **Anonymous Tor Community Chat**.
+### Your private, calm desktop space for daily well-being — with **Strong Vault Encryption**, a **100% On-Device AI Companion**, and **Anonymous Tor Community Chat**.
 
 [![Build & Package](https://img.shields.io/github/actions/workflow/status/thisisarnabdas/MoodBoost/build-and-release.yml?style=for-the-badge&logo=github&label=Builds&color=41CD52)](https://github.com/thisisarnabdas/MoodBoost/actions/workflows/build-and-release.yml)
 [![Free & Open Source](https://img.shields.io/badge/100%25_Free_%26_Open_Source-GPLv3-2EA043?style=for-the-badge&logo=gnu)](LICENSE)
+[![Strong Encryption](https://img.shields.io/badge/Strong_Encryption-Password_Locked_Vault-1F6FEB?style=for-the-badge&logo=lock&logoColor=white)](#-standout-features)
 [![On-Device AI](https://img.shields.io/badge/On--Device_AI-100%25_Private_%26_Offline-FF6B6B?style=for-the-badge)](#-standout-features)
 [![Tor Anonymous Chat](https://img.shields.io/badge/Anonymous_Chat-Built--In_Tor-7D4698?style=for-the-badge&logo=torproject&logoColor=white)](#-standout-features)
 [![Windows](https://img.shields.io/badge/Windows-Installer-0078D6?style=for-the-badge&logo=windows&logoColor=white)](#-download--get-started)
@@ -22,6 +23,16 @@
 ---
 
 ## 🌟 Standout Features
+
+### 🔐 Strong Encryption for Your Personal Vault
+> **Your moods, journal entries, tasks, gratitude notes, and AI chats stay locked behind strong encryption on your own computer.**
+
+- **Password-Protected Vault:** Every word you write is encrypted locally with your master passphrase — unreadable to anyone without your password.
+- **Full Vault Control:** Create new vaults, open existing ones anytime, change your master password safely, or export and import encrypted backup files whenever you want.
+- **Smart Auto-Lock:** Automatically locks your vault after inactivity or when minimized, wiping open screens instantly when locked.
+- **Zero Cloud, Zero Plaintext Leaks:** No accounts, no servers, no temporary unencrypted copies left behind — you can even securely wipe all data with one confirmation.
+
+---
 
 ### 🤖 100% Private On-Device AI Companion
 > **A supportive AI listener that lives entirely on your own computer — zero cloud, zero accounts, zero subscriptions.**
@@ -48,7 +59,6 @@
 
 | Feature | What It Does for You |
 | :--- | :--- |
-| 🔒 **Encrypted Personal Vault** | Everything you write stays locked on your device with your own password. Supports multiple vaults, auto-lock when you step away, and easy encrypted backups. |
 | 😊 **Mood Journal & Visual Insights** | Check in with 12 everyday emotions, add private notes, build daily streaks, unlock milestone badges, and see your week at a glance with gentle charts. |
 | 📚 **Mood-Matched Books, Music & Talks** | Automatically suggests free books, quotes, calming songs, motivational speeches, and relaxing videos from the Internet Archive tailored to how you're feeling — complete with cover thumbnails and instant reading or playback. |
 | 🧘 **Breathing & Gratitude Tools** | Slow down with guided **Box Breathing** and **4-7-8 Breathing**, or reflect in a private **Gratitude Journal** with 60 thoughtful prompts. |
@@ -79,12 +89,12 @@
 
 ## 📦 Download & Get Started
 
-Grab the latest ready-to-use release for your computer from the [**Releases**](https://github.com/thisisarnabdas/MoodBoost/releases) or [**Actions**](https://github.com/thisisarnabdas/MoodBoost/actions) tab:
+Grab the latest ready-to-use release for your computer from the [**Releases**](https://github.com/thisisarnabdas/MoodBoost/releases) page:
 
 | Platform | File | How to Start |
 | :--- | :--- | :--- |
 | 🪟 **Windows** | `MoodBoost-<version>-Windows-x64-Setup.exe` | Double-click the installer and follow the quick setup — no administrator password needed! Everything is bundled and ready to go. |
-| 🐧 **Linux** | `MoodBoost-<version>-x86_64.AppImage` | Make the file executable and double-click (or run it in your terminal) — works out of the box across major Linux distributions. |
+| 🐧 **Linux** | `MoodBoost-<version>-anylinux-x86_64.AppImage` | Make the file executable and double-click (or run it in your terminal) — works out of the box across major Linux distributions (native Wayland & X11). |
 
 ```bash
 # Quick start on Linux
@@ -132,7 +142,7 @@ moodboost/
 #### Prerequisites
 - **C++20 compiler** (GCC 13+, Clang 16+, or MinGW-w64 UCRT64)
 - **CMake ≥ 3.21** and **Ninja**
-- **Qt ≥ 6.5 LTS**: `Core`, `Gui`, `Widgets`, `Network`, `Multimedia`, `MultimediaWidgets`, `Concurrent`, `LinguistTools`, `Test`
+- **Qt ≥ 6.5 LTS**: `Core`, `Gui`, `Widgets`, `Network`, `Multimedia`, `MultimediaWidgets`, `Concurrent`, `LinguistTools`, `Test` (plus `qt6-wayland` on Linux)
 - **SQLCipher 4.x**, **OpenSSL 3**, **Botan 3.x**
 - `SQLiteCpp` and `llama.cpp` (fetched automatically via CMake `FetchContent` if not pre-installed)
 
@@ -154,7 +164,7 @@ makensis.exe packaging\windows\moodboost.nsi
 # Ubuntu 24.04 / Debian dependencies
 sudo apt-get update
 sudo apt-get install -y build-essential cmake ninja-build pkg-config git \
-  qt6-base-dev qt6-multimedia-dev qt6-l10n-tools qt6-tools-dev-tools \
+  qt6-base-dev qt6-wayland-dev qt6-multimedia-dev qt6-l10n-tools qt6-tools-dev-tools \
   libsqlcipher-dev libssl-dev libbotan-3-dev libgl1-mesa-dev
 
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
