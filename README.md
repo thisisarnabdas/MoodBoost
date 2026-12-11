@@ -1,94 +1,122 @@
-# MoodBoost
+<div align="center">
 
-[![Build & Package](https://github.com/thisisarnabdas/MoodBoost/actions/workflows/build-and-release.yml/badge.svg)](https://github.com/thisisarnabdas/MoodBoost/actions/workflows/build-and-release.yml)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-[![C++20](https://img.shields.io/badge/C%2B%2B-20-00599C.svg)](CMakeLists.txt)
-[![Qt 6 Widgets](https://img.shields.io/badge/Qt-6%20Widgets%20(100%25%20QSS--Free)-41CD52.svg)](CMakeLists.txt)
-[![Platforms](https://img.shields.io/badge/Platforms-Windows%20x64%20%7C%20Linux%20AppImage-lightgrey.svg)](.github/workflows/build-and-release.yml)
+<img src="resources/icons/app_logo.png" alt="MoodBoost Logo" width="112" height="112" />
 
-**Privacy-first, offline-capable desktop wellness companion app built with Modern C++20 and native Qt 6 Widgets.**
+# 🌿 MoodBoost
 
-MoodBoost combines an encrypted local mood journal, custom analytics, a 100% Internet Archive wellness library with automatic mood-based suggestions on the Home screen, 8 built-in mindfulness tools & games, a Pomodoro task manager, an optional 100% local AI companion (`llama.cpp`), and an optional Tor-routed anonymous peer group chat — all wrapped in a clean, fast, KeePassXC-inspired native desktop interface.
+### Your private, calm desktop space for daily well-being.
 
----
+[![Build & Package](https://img.shields.io/github/actions/workflow/status/thisisarnabdas/MoodBoost/build-and-release.yml?style=for-the-badge&logo=github&label=Builds&color=41CD52)](https://github.com/thisisarnabdas/MoodBoost/actions/workflows/build-and-release.yml)
+[![Free & Open Source](https://img.shields.io/badge/100%25_Free_%26_Open_Source-GPLv3-2EA043?style=for-the-badge&logo=gnu)](LICENSE)
+[![Privacy First](https://img.shields.io/badge/Privacy_First-Encrypted_Vault-6F42C1?style=for-the-badge&logo=lock&logoColor=white)](#-your-privacy-comes-first)
+[![Windows](https://img.shields.io/badge/Windows-Installer-0078D6?style=for-the-badge&logo=windows&logoColor=white)](#-download--get-started)
+[![Linux](https://img.shields.io/badge/Linux-AppImage-F5A623?style=for-the-badge&logo=linux&logoColor=white)](#-download--get-started)
 
-## Highlights & Features
+**No accounts. No ads. No tracking. Just a peaceful place to check in with yourself every day.**
 
-### 1. Encrypted Local Vault (SQLCipher 4 + Botan Argon2id)
-- **AES-256 Encrypted SQLite Vault (`moodboost.db`):** Powered by **SQLCipher 4.x** (256-bit AES + per-page HMAC) keyed directly via a raw 256-bit key derived with **Botan 3 Argon2id** (`128 MiB`, `t = 3`, `p = 1`, 16-byte CSPRNG salt).
-- **Strict Encryption Gate:** Mandatory `PRAGMA cipher_version;` self-check on startup refuses to run if unencrypted SQLite is ever linked.
-- **Zero Plaintext Leaks:** Zero `QSettings`, zero `QNetworkDiskCache`, zero disk thumbnail/media caching, and zero user-content logging.
-- **Vault Security Controls:**
-  - Crash-safe two-phase master passphrase rotation (`PRAGMA rekey` + atomic `QSaveFile` metadata promotion).
-  - Encrypted `.mbbackup` export & integrity-verified import (`sqlcipher_export` + `PRAGMA cipher_integrity_check`).
-  - Configurable inactivity auto-lock (1–60 minutes), optional lock-on-minimize, and Secure Wipe.
+[✨ Explore Features](#-whats-inside-moodboost) • [🔒 Privacy Promise](#-your-privacy-comes-first) • [📦 Download](#-download--get-started) • [🛠️ Developer Guide](#-for-developers)
 
-### 2. 100% Native Interface
-- **Zero Stylesheets (0 `.qss` files):** Styled exclusively with native Qt 6 Fusion + `QProxyStyle` and native OS typography (`Segoe UI` / system UI font).
-- **KeePassXC-Style Ergonomics:** Classic menu bar (`Vault`, `View → Theme`, `Tools`, `Help`), Automatic / Light / Dark palettes, resizable `QSplitter` workspace, and a clean boxed Unlock & Vault Setup experience.
-- **Multi-Language Ready:** Ships with Qt Linguist translations (`English`, `Español`, `বাংলা`) and live text scaling (85%–150%).
-
-### 3. Mood Journal, Streaks & Custom `QPainter` Analytics
-- **12 Emotions with Numeric Valence:** 5 primary + 7 secondary moods (`−2` to `+2`) with timezone/DST-safe UTC + offset timestamps.
-- **Native Custom Charts (No `QtCharts` / No WebView):**
-  - Antialiased Donut Distribution chart (`MoodPieChartWidget`)
-  - 7-day Catmull-Rom Spline Valence Trend chart (`MoodTrendChartWidget`) with interactive hover tooltips and best-day highlights
-- **Streaks & Gentle Reminders:** Milestone badges (`3, 7, 14, 30, 60, 100, 365` days), daily generic system-tray / in-app check-in reminders, and supportive check-in prompts.
-
-### 4. Internet Archive Wellness Library & Automatic Mood-Based Suggestions
-- **Automatic Home Screen Suggestions:** Whenever an internet connection is available, MoodBoost automatically suggests open-license books, quotes, songs, motivational speeches, and calming videos from **Internet Archive (`archive.org`)** tailored to your latest logged mood. Click any suggestion to read or play it right away.
-- **100% Internet Archive Library:** Browse by category (`Stress Relief`, `Anxiety`, `Motivation`, `Mindfulness`, `Quotes & Wisdom`) and format (`Books & Quotes`, `Songs & Audio`, `Speeches & Talks`, `Videos`), read book/text excerpts directly inside the app, stream audio/video via `QMediaPlayer` (FFmpeg), and save favorites to your encrypted vault.
-- **Built-In Essentials:** 300 unique mood-grouped daily affirmations, 60 gratitude journal prompts, and a 12-country crisis & support helpline directory.
-
-### 5. Mindfulness Tools & 8 Built-In Native `QPainter` Games
-- **Mindfulness:** Animated **Box (`4-4-4-4`)** & **`4-7-8` Breathing Exercise**, plus an encrypted **Gratitude Journal**.
-- **6 Classic Offline Games:** **Snake**, **Tic Tac Toe** (Easy / Medium / Unbeatable Minimax), **Memory Match**, **2048** (with Undo), **Minesweeper** (9×9, 16×16, 30×16), and **Tetris** (SRS wall-kicks) — complete with mood-aware pacing and sound effects.
-
-### 6. To-Do List & Pomodoro Focus Timer
-- Organize tasks across **Inbox/All**, **Today**, **Upcoming**, and **Completed** with priorities, tags, due dates, drag-and-drop manual ordering, and a built-in **25 / 5 / 15-minute Pomodoro timer**.
-
-### 7. Optional 100% Local AI Companion (`llama.cpp` + SmolLM)
-- **Strictly Manual Opt-In (Off by Default):** Hidden from navigation until enabled in **Profile & Settings**.
-- **Verified Local Weights:** One-time resumable HTTPS download from Hugging Face (`SmolLM3-3B` Standard or `SmolLM2-1.7B-Instruct` Lite GGUF) with automatic **SHA-256 verification** against pinned hashes, or import a verified local `.gguf` file.
-- **Offline CPU Inference:** Runs 100% locally on a dedicated worker thread with multi-ISA `ggml-cpu` backends, streaming token output, optional RAM-only chat mode, and a built-in multilingual **`SafetyFilter`** for crisis detection.
-
-### 8. Optional Tor-Based Anonymous Fixed Group Chat (`#moodboost-community`)
-- **Strictly Manual Opt-In (Off by Default):** Hidden from navigation until enabled in **Profile & Settings**.
-- **1-Click Tor Setup (Always Latest Release):**
-  - Windows installer and Linux AppImage bundle the latest official **Tor Expert Bundle** out of the box.
-  - One-click **Setup / Update Tor** dynamically resolves the latest official release from `aus1.torproject.org`, verifies its **SHA-256** against Tor Project's official `sha256sums-signed-build.txt`, extracts it cleanly, and launches a loopback `ClientOnly 1` Tor daemon with live `Bootstrapped 0% → 100%` progress.
-- **Fail-Closed Tor `.onion` Routing:** Forces SOCKS5h (`HostNameLookupCapability`) with zero clearnet fallback and zero local DNS leaks, auto-joining all enabled users into the fixed **`#moodboost-community`** room over OFTC's official v3 `.onion` hidden service.
-- **Ephemeral Privacy:** Generates random Botan CSPRNG anonymous aliases (e.g., `CalmOwl482`) unrelated to your vault identity, ignores CTCP probes & DMs, and wipes all RAM-only chat messages & shuts down managed Tor immediately on disconnect or **Vault Lock**.
+</div>
 
 ---
 
-## Downloads & Installation
+## ✨ What's Inside MoodBoost?
 
-Prebuilt packages are automatically built via GitHub Actions on every push and published to **GitHub Releases** on version tags (`v*`):
+MoodBoost brings together everything you need to track your mood, unwind, stay gently organized, and find uplifting books, music, and talks — all locked inside a private, password-protected vault right on your computer.
 
-| Platform | Package | Included Runtime |
-| --- | --- | --- |
-| **Windows (x64)** | `MoodBoost-<version>-Windows-x64-Setup.exe` | Full NSIS installer (no admin UAC required) with Qt 6, SQLCipher, Botan, FFmpeg, all `ggml-cpu` backends, and bundled Tor |
-| **Linux (x86_64)** | `MoodBoost-<version>-x86_64.AppImage` | Portable self-contained AppImage with Qt 6, SQLCipher, Botan, `llama.cpp`, and bundled Tor |
+| Feature | What It Does for You |
+| :--- | :--- |
+| 🔒 **Encrypted Personal Vault** | Everything you write stays locked on your device with your own password. Supports multiple vaults, auto-lock when you step away, and easy encrypted backups. |
+| 😊 **Mood Journal & Visual Insights** | Check in with 12 everyday emotions, add private notes, build daily streaks, unlock milestone badges, and see your week at a glance with gentle charts. |
+| 📚 **Mood-Matched Books, Music & Talks** | Automatically suggests free books, quotes, calming songs, motivational speeches, and relaxing videos from the Internet Archive tailored to how you're feeling — complete with cover thumbnails and instant reading or playback. |
+| 🧘 **Breathing & Gratitude Tools** | Slow down with guided **Box Breathing** and **4-7-8 Breathing**, or reflect in a private **Gratitude Journal** with 60 thoughtful prompts. |
+| 🎮 **6 Relaxing Offline Games** | Take a mindful break with **Snake**, **Tic Tac Toe**, **Memory Match**, **2048**, **Minesweeper**, and **Tetris** — with optional mood-friendly pacing and gentle sounds. |
+| ✅ **Calm To-Do List & Focus Timer** | Keep track of daily tasks across *Today*, *Upcoming*, and *Completed*, paired with a built-in Pomodoro focus timer. |
+| 🤖 **Optional On-Device AI Companion** | *Off by default.* Turn it on anytime to chat with a friendly AI helper that runs privately right on your computer — no cloud, no account, and your journal never leaves your device. |
+| 🧅 **Optional Anonymous Community Chat** | *Off by default.* Connect with 1 click to a shared anonymous wellness chat room over Tor using a random nickname — no sign-up and no saved chat history. |
 
-### Linux AppImage Usage
+---
+
+## 🌈 Designed to Feel Effortless
+
+- **🎨 Fits Right In:** Clean, clutter-free desktop layout with **Automatic**, **Light**, and **Dark** themes.
+- **🌍 Speaks Your Language:** Available in **English**, **Español**, and **বাংলা (Bengali)** with adjustable text size (85%–150%).
+- **💛 Gentle Care Built In:** Includes 300 uplifting daily affirmations, optional quiet daily check-in reminders, and quick access to crisis & support helplines across 12 countries whenever you need a hand.
+- **📶 Works Great Offline Too:** Your journal, mood charts, tasks, breathing exercises, gratitude prompts, and all 6 games work completely without internet. When you are online, MoodBoost automatically loads fresh mood-matched books, songs, speeches, and videos from the Internet Archive.
+
+---
+
+## 🔒 Your Privacy Comes First
+
+> [!TIP]
+> **Your thoughts belong only to you.**
+> - **No accounts or cloud storage:** Your moods, notes, tasks, and favorites stay encrypted right on your own computer.
+> - **Password-protected vault:** Create a new vault, open an existing one, lock it with one click, or export an encrypted backup file whenever you want.
+> - **Zero tracking or ads:** MoodBoost never collects analytics, never shows ads, and never sells or shares your personal data.
+> - **You stay in control:** Optional features like the **On-Device AI Companion** and **Anonymous Tor Community Chat** are completely turned off until you choose to enable them in Settings.
+
+---
+
+## 📦 Download & Get Started
+
+Grab the latest ready-to-use release for your computer from the [**Releases**](https://github.com/thisisarnabdas/MoodBoost/releases) or [**Actions**](https://github.com/thisisarnabdas/MoodBoost/actions) tab:
+
+| Platform | File | How to Start |
+| :--- | :--- | :--- |
+| 🪟 **Windows** | `MoodBoost-<version>-Windows-x64-Setup.exe` | Double-click the installer and follow the quick setup — no administrator password needed! Everything is bundled and ready to go. |
+| 🐧 **Linux** | `MoodBoost-<version>-x86_64.AppImage` | Make the file executable and double-click (or run it in your terminal) — works out of the box across major Linux distributions. |
+
 ```bash
+# Quick start on Linux
 chmod +x MoodBoost-*-x86_64.AppImage
 ./MoodBoost-*-x86_64.AppImage
 ```
 
 ---
 
-## Building from Source
+## 🛠️ For Developers
 
-### Prerequisites
+### 📁 Project Structure
+
+```text
+moodboost/
+├── .github/workflows/       # Automated Windows installer & Linux AppImage CI builds
+├── cmake/                   # CMake helper modules
+├── packaging/
+│   ├── linux/               # Anylinux AppImage packaging scripts (Arch + quick-sharun)
+│   └── windows/             # NSIS Windows installer script
+├── resources/
+│   ├── ai/                  # Local AI model registry & safety definitions
+│   ├── content/             # Built-in affirmations, gratitude prompts & helplines
+│   ├── fonts/               # Bundled fallback fonts
+│   ├── icons/               # App icon & UI SVG icons
+│   └── sounds/              # Gentle game & mindfulness sound effects
+├── src/
+│   ├── ai/                  # On-device llama.cpp runner, model manager & safety filter
+│   ├── app/                 # Entry point & MainWindow shell
+│   ├── charts/              # Custom QPainter mood distribution & trend charts
+│   ├── core/                # Encrypted SQLCipher database, Argon2id KDF, vault & schema
+│   ├── games/               # Breathing exercise, Gratitude Journal & 6 offline games
+│   ├── models/              # Qt item models (moods, tasks, Internet Archive results)
+│   ├── repositories/        # Encrypted data repositories
+│   ├── services/            # Internet Archive, Tor chat/daemon, streaks, reminders & themes
+│   └── ui/                  # Native Qt 6 Widgets screens & dialogs
+├── tests/
+│   └── fixtures/            # Automated Qt Test suites & mock fixtures
+├── translations/            # Qt Linguist files (en, es, bn)
+└── CMakeLists.txt           # Top-level CMake build configuration
+```
+
+### 🏗️ Building from Source
+
+#### Prerequisites
 - **C++20 compiler** (GCC 13+, Clang 16+, or MinGW-w64 UCRT64)
 - **CMake ≥ 3.21** and **Ninja**
 - **Qt ≥ 6.5 LTS**: `Core`, `Gui`, `Widgets`, `Network`, `Multimedia`, `MultimediaWidgets`, `Concurrent`, `LinguistTools`, `Test`
 - **SQLCipher 4.x**, **OpenSSL 3**, **Botan 3.x**
 - `SQLiteCpp` and `llama.cpp` (fetched automatically via CMake `FetchContent` if not pre-installed)
 
-### Windows (MSYS2 UCRT64)
+#### Windows (MSYS2 UCRT64)
 ```powershell
 $env:PATH = "C:\msys64\ucrt64\bin;C:\msys64\usr\bin;$env:PATH"
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -101,8 +129,9 @@ To build the NSIS Windows installer locally (requires `mingw-w64-ucrt-x86_64-nsi
 makensis.exe packaging\windows\moodboost.nsi
 ```
 
-### Linux (Ubuntu 24.04 / Debian)
+#### Linux (Arch / Ubuntu / Debian)
 ```bash
+# Ubuntu 24.04 / Debian dependencies
 sudo apt-get update
 sudo apt-get install -y build-essential cmake ninja-build pkg-config git \
   qt6-base-dev qt6-multimedia-dev qt6-l10n-tools qt6-tools-dev-tools \
@@ -113,10 +142,10 @@ cmake --build build --parallel "$(nproc)"
 QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
 ```
 
-### CMake Options
+#### CMake Options
 
 | Option | Default | Purpose |
-| --- | --- | --- |
+| :--- | :--- | :--- |
 | `MOODBOOST_IA_COLLECTION` | `"moodboost_wellness"` | Curated Internet Archive collection identifier |
 | `MOODBOOST_FEEDBACK_EMAIL` | `"feedback@moodboost.example.org"` | Recipient address for user-reviewed `mailto:` feedback |
 | `MOODBOOST_TOR_CHAT_HOST` | OFTC v3 `.onion` | Default Tor v3 `.onion` IRC relay host |
@@ -127,14 +156,7 @@ QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure
 
 ---
 
-## Security & Architecture Guarantees
-- **No forbidden Qt modules:** Strictly zero `QtSql`, `QtWebEngine`, `QtCharts`, or QML.
-- **No external telemetry or tracking:** 100% offline by default; Internet Archive, AI model download, and Tor Anonymous Chat are all explicit manual opt-ins.
-- **Automated Test Suites (5/5):** Security & crypto downgrade checks, streaks & services, games engine, AI prompt/safety filter, and Tor `.onion` fail-closed + mock relay auto-join tests run on every CI build.
-
----
-
-## License
+## 📄 License
 
 Copyright (C) 2026 MoodBoost Contributors.  
 Distributed under the **GNU General Public License v3.0 or later (`GPL-3.0-or-later`)** — see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
