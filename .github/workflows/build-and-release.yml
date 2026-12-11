@@ -27,6 +27,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup MSYS2 UCRT64 toolchain & dependencies
+        id: msys2
         uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
@@ -39,30 +40,35 @@ jobs:
             mingw-w64-ucrt-x86_64-qt6-base
             mingw-w64-ucrt-x86_64-qt6-multimedia
             mingw-w64-ucrt-x86_64-qt6-multimedia-ffmpeg
-            mingw-w64-ucrt-x86_64-qt6-translations
             mingw-w64-ucrt-x86_64-qt6-tools
             mingw-w64-ucrt-x86_64-sqlcipher
             mingw-w64-ucrt-x86_64-openssl
-            mingw-w64-ucrt-x86_64-botan
+            mingw-w64-ucrt-x86_64-libbotan
             mingw-w64-ucrt-x86_64-llama.cpp
             mingw-w64-ucrt-x86_64-nsis
             mingw-w64-ucrt-x86_64-python
 
       - name: Configure & Build (Release)
         run: |
-          $env:PATH = "C:\msys64\ucrt64\bin;C:\msys64\usr\bin;$env:PATH"
+          $msys = "${{ steps.msys2.outputs.msys2-location }}"
+          $env:PATH = "$msys\ucrt64\bin;$msys\usr\bin;$env:PATH"
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
           cmake --build build --parallel
 
       - name: Run Qt Test Suites
         run: |
-          $env:PATH = "C:\msys64\ucrt64\bin;C:\msys64\usr\bin;$env:PATH"
+          $msys = "${{ steps.msys2.outputs.msys2-location }}"
+          $env:PATH = "$msys\ucrt64\bin;$msys\usr\bin;$env:PATH"
           $env:QT_QPA_PLATFORM = "offscreen"
           ctest --test-dir build --output-on-failure -V
 
       - name: Stage Windows Runtime, GGML CPU Backends & Latest Official Tor
         run: |
-          $env:PATH = "C:\msys64\ucrt64\bin;C:\msys64\usr\bin;$env:PATH"
+          $msys = "${{ steps.msys2.outputs.msys2-location }}"
+          $ucrtBin = "$msys\ucrt64\bin"
+          $qtPlugins = "$msys\ucrt64\share\qt6\plugins"
+          $env:PATH = "$ucrtBin;$msys\usr\bin;$env:PATH"
+
           $stage = Join-Path (Get-Location) "build\installer_stage"
           if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
@@ -71,10 +77,10 @@ jobs:
           Copy-Item -Force LICENSE "$stage\LICENSE.txt"
 
           windeployqt6 --release --no-translations --no-opengl-sw --dir "$stage" "$stage\moodboost.exe"
-          Copy-Item -Force C:\msys64\ucrt64\bin\ggml-cpu-*.dll "$stage\"
+          Copy-Item -Force "$ucrtBin\ggml-cpu-*.dll" "$stage\"
 
           foreach ($sub in @("tls", "multimedia", "networkinformation", "styles", "imageformats")) {
-            $srcSub = "C:\msys64\ucrt64\share\qt6\plugins\$sub"
+            $srcSub = Join-Path $qtPlugins $sub
             if (Test-Path $srcSub) {
               New-Item -ItemType Directory -Force -Path "$stage\$sub" | Out-Null
               Copy-Item -Force "$srcSub\*.dll" "$stage\$sub\" -ErrorAction SilentlyContinue
@@ -107,10 +113,11 @@ jobs:
           Remove-Item -Force $tmpTar
 
           # Recursive UCRT64 DLL closure check (guarantees zero missing non-Windows DLLs)
+          $env:MOODBOOST_UCRT_BIN = $ucrtBin
           python3 -c "
           import os, re, shutil, subprocess, sys
           stage = os.path.abspath(r'build/installer_stage')
-          ucrt_bin = r'C:\msys64\ucrt64\bin'
+          ucrt_bin = os.environ['MOODBOOST_UCRT_BIN']
           dll_re = re.compile(r'DLL Name:\s+(\S+)', re.IGNORECASE)
           ucrt_map = {f.lower(): os.path.join(ucrt_bin, f) for f in os.listdir(ucrt_bin) if f.lower().endswith('.dll')}
           scanned, queue, missing = set(), [], set()
@@ -147,7 +154,8 @@ jobs:
 
       - name: Build NSIS Windows Setup Installer
         run: |
-          $env:PATH = "C:\msys64\ucrt64\bin;C:\msys64\usr\bin;$env:PATH"
+          $msys = "${{ steps.msys2.outputs.msys2-location }}"
+          $env:PATH = "$msys\ucrt64\bin;$msys\usr\bin;$env:PATH"
           makensis.exe /V3 /DAPP_VERSION="$env:APP_VERSION" packaging\windows\moodboost.nsi
           $outExe = "build\MoodBoost-$env:APP_VERSION-Windows-x64-Setup.exe"
           $hash = (Get-FileHash -Path $outExe -Algorithm SHA256).Hash.ToLower()
@@ -169,21 +177,47 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Build Dependencies (Qt 6, SQLCipher, Botan 3)
+      - name: Install Build Dependencies (Qt 6 & SQLCipher)
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            build-essential cmake ninja-build pkg-config git curl file patchelf \
-            desktop-file-utils libfuse2t64 libgl1-mesa-dev libvulkan-dev \
+            build-essential cmake ninja-build pkg-config git curl file patchelf python3 \
+            desktop-file-utils libfuse2t64 libgl1-mesa-dev \
             qt6-base-dev qt6-base-dev-tools qt6-multimedia-dev qt6-l10n-tools \
             qt6-tools-dev-tools libqt6multimediawidgets6 qmake6 \
-            libsqlcipher-dev libssl-dev libbotan-3-dev \
+            libsqlcipher-dev libssl-dev \
             libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
             libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 \
             libxcb-xinerama0
 
+      - name: Cache Minimal Botan 3 Static Build
+        id: cache-botan
+        uses: actions/cache@v4
+        with:
+          path: /opt/botan3
+          key: botan3-3.6.1-ubuntu-24.04-minimal
+
+      - name: Build Minimal Botan 3 (Argon2id + System_RNG)
+        if: steps.cache-botan.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL https://botan.randombit.net/releases/Botan-3.6.1.tar.xz -o /tmp/Botan-3.6.1.tar.xz
+          tar -xf /tmp/Botan-3.6.1.tar.xz -C /tmp
+          cd /tmp/Botan-3.6.1
+          python3 ./configure.py \
+            --prefix=/opt/botan3 \
+            --minimized-build \
+            --enable-modules=argon2,argon2pwhash,system_rng \
+            --build-targets=static \
+            --no-install-python-module \
+            --without-documentation
+          make -j"$(nproc)"
+          sudo make install
+          rm -rf /tmp/Botan-3.6.1 /tmp/Botan-3.6.1.tar.xz
+
       - name: Configure & Build (Release)
         run: |
+          export CMAKE_PREFIX_PATH="/opt/botan3:${CMAKE_PREFIX_PATH:-}"
+          export PKG_CONFIG_PATH="/opt/botan3/lib/pkgconfig:${PKG_CONFIG_PATH:-}"
           cmake -S . -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX=/usr
