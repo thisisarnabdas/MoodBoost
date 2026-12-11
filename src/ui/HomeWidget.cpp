@@ -3,6 +3,7 @@
 
 #include "core/Types.h"
 #include "models/ContentResultsModel.h"
+#include "services/ThemeService.h"
 
 #include <QDate>
 #include <QGridLayout>
@@ -555,7 +556,8 @@ void HomeWidget::refreshDashboard()
         const int count = qMin(5, unlocked.size());
         for (int i = 0; i < count; ++i) {
             const auto def = AchievementRepository::definitionFor(unlocked[i].achievementId);
-            new QListWidgetItem(QIcon(QStringLiteral(":/icons/ui/trophy.svg")), def.title, m_recentMilestonesList);
+            auto* item = new QListWidgetItem(def.title, m_recentMilestonesList);
+            ThemeService::setThemedIcon(item, QStringLiteral(":/icons/ui/trophy.svg"));
         }
         if (count == 0) {
             m_recentMilestonesList->addItem(tr("Log moods and play activities to unlock milestones."));

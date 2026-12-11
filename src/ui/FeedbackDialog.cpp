@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui/FeedbackDialog.h"
 
+#include "services/ThemeService.h"
+
 #include <QDesktopServices>
 #include <QFileDialog>
 #include <QFont>
@@ -114,8 +116,8 @@ void FeedbackDialog::setStarRating(int stars)
     m_rating = qBound(1, stars, 5);
     for (int i = 0; i < m_starBtns.size(); ++i) {
         const bool filled = (i + 1) <= m_rating;
-        m_starBtns[i]->setIcon(QIcon(filled ? QStringLiteral(":/icons/ui/star_filled.svg")
-                                            : QStringLiteral(":/icons/ui/star_empty.svg")));
+        ThemeService::setThemedIcon(m_starBtns[i], filled ? QStringLiteral(":/icons/ui/star_filled.svg")
+                                                        : QStringLiteral(":/icons/ui/star_empty.svg"));
         m_starBtns[i]->setText(QString());
         m_starBtns[i]->setProperty("primary", filled);
         m_starBtns[i]->style()->unpolish(m_starBtns[i]);

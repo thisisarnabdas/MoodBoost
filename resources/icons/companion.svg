@@ -1,55 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
-  <rect x="4" y="4" width="120" height="120" rx="24" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="3"/>
-  <g fill="none" stroke="#111827" stroke-linecap="round" stroke-linejoin="round">
-    <!-- Human head profile facing right -->
-    <path d="M77 35 C87 42 93 52 94 64 L100 78 C101.5 81.5 100 84.5 96.5 86 L93 87.5 L92.5 96 C92 103 90 107 84 107.5 C79 108 75 106.5 72 106 C70.5 105.8 70 107 70.3 109.2 C70.7 112.5 68.5 115 65 115 L40 115 C36.5 115 34.5 112.5 35.2 109 L38.5 91 C39.5 85.5 38 82 34.5 77.5 C30.5 72.5 27.5 66 26.2 60" stroke-width="4.2"/>
-
-    <!-- Outer chip frame -->
-    <rect x="39" y="34" width="24" height="24" rx="1.5" stroke-width="3"/>
-    <!-- Inner solid AI chip core -->
-    <rect x="43" y="38" width="16" height="16" rx="1" fill="#111827" stroke="none"/>
-
-    <!-- Top 4 pins + hollow circular nodes -->
-    <path d="M43 34 L43 27 L38 21" stroke-width="2.4"/>
-    <circle cx="36.2" cy="19.2" r="2.6" fill="#FFFFFF" stroke-width="2.4"/>
-    <line x1="48.5" y1="34" x2="48.5" y2="21.8" stroke-width="2.4"/>
-    <circle cx="48.5" cy="19.2" r="2.6" fill="#FFFFFF" stroke-width="2.4"/>
-    <line x1="53.5" y1="34" x2="53.5" y2="21.8" stroke-width="2.4"/>
-    <circle cx="53.5" cy="19.2" r="2.6" fill="#FFFFFF" stroke-width="2.4"/>
-    <path d="M59 34 L59 27 L64 21" stroke-width="2.4"/>
-    <circle cx="65.8" cy="19.2" r="2.6" fill="#FFFFFF" stroke-width="2.4"/>
-
-    <!-- Bottom 4 pins + hollow circular nodes -->
-    <path d="M43 58 L43 65 L38 71" stroke-width="2.4"/>
-    <circle cx="36.2" cy="72.8" r="2.6" fill="#FFFFFF" stroke-width="2.4"/>
-    <line x1="48.5" y1="58" x2="48.5" y2="70.2" stroke-width="2.4"/>
-    <circle cx="48.5" cy="72.8" r="2.6" fill="#FFFFFF" stroke-width="2.4"/>
-    <line x1="53.5" y1="58" x2="53.5" y2="70.2" stroke-width="2.4"/>
-    <circle cx="53.5" cy="72.8" r="2.6" fill="#FFFFFF" stroke-width="2.4"/>
-    <path d="M59 58 L59 65 L64 71" stroke-width="2.4"/>
-    <circle cx="65.8" cy="72.8" r="2.6" fill="#FFFFFF" stroke-width="2.4"/>
-
-    <!-- Left 4 pins + hollow circular nodes -->
-    <path d="M39 38 L32 38 L26 33" stroke-width="2.4"/>
-    <circle cx="24" cy="31.4" r="2.6" fill="#FFFFFF" stroke-width="2.4"/>
-    <line x1="39" y1="43.5" x2="26.6" y2="43.5" stroke-width="2.4"/>
-    <circle cx="24" cy="43.5" r="2.6" fill="#FFFFFF" stroke-width="2.4"/>
-    <line x1="39" y1="48.5" x2="26.6" y2="48.5" stroke-width="2.4"/>
-    <circle cx="24" cy="48.5" r="2.6" fill="#FFFFFF" stroke-width="2.4"/>
-    <path d="M39 54 L32 54 L26 59" stroke-width="2.4"/>
-    <circle cx="24" cy="60.6" r="2.6" fill="#FFFFFF" stroke-width="2.4"/>
-
-    <!-- Right 4 pins + hollow circular nodes -->
-    <path d="M63 38 L70 38 L76 33" stroke-width="2.4"/>
-    <circle cx="78" cy="31.4" r="2.6" fill="#FFFFFF" stroke-width="2.4"/>
-    <line x1="63" y1="43.5" x2="75.4" y2="43.5" stroke-width="2.4"/>
-    <circle cx="78" cy="43.5" r="2.6" fill="#FFFFFF" stroke-width="2.4"/>
-    <line x1="63" y1="48.5" x2="75.4" y2="48.5" stroke-width="2.4"/>
-    <circle cx="78" cy="48.5" r="2.6" fill="#FFFFFF" stroke-width="2.4"/>
-    <path d="M63 54 L70 54 L76 59" stroke-width="2.4"/>
-    <circle cx="78" cy="60.6" r="2.6" fill="#FFFFFF" stroke-width="2.4"/>
-  </g>
-  <!-- Crisp geometric vector "AI" letters inside the chip (font-independent) -->
-  <path d="M45.2 51.2 L48.4 40.8 L50.4 40.8 L53.6 51.2 L51.4 51.2 L50.7 48.8 L48.1 48.8 L47.4 51.2 Z M48.6 47.0 L50.2 47.0 L49.4 44.0 Z" fill="#FFFFFF"/>
-  <rect x="55.1" y="40.8" width="2.1" height="10.4" fill="#FFFFFF"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Human head profile facing right -->
+  <path d="M15.4 6.2 C18.1 7.9 19.6 10.2 19.8 12.9 L21.3 16.0 C21.7 16.9 21.3 17.6 20.4 18.0 L19.6 18.3 L19.4 20.1 C19.3 21.5 18.6 22.2 17.2 22.3 C16.0 22.4 15.1 22.0 14.3 21.9 C13.9 21.9 13.8 22.2 13.9 22.7 C14.0 23.2 13.5 23.5 12.8 23.5 L7.4 23.5 C6.5 23.5 6.0 22.9 6.2 22.1 L7.0 18.4 C7.2 17.2 6.8 16.4 6.0 15.4 C5.0 14.2 4.3 12.8 4.0 11.4" stroke-width="1.8"/>
+  <!-- AI Microchip square -->
+  <rect x="6.5" y="6.0" width="6.2" height="6.2" rx="0.8" stroke-width="1.6"/>
+  <!-- Top pins -->
+  <path d="M8.1 6.0 L8.1 3.6 M11.1 6.0 L11.1 3.6" stroke-width="1.3"/>
+  <circle cx="8.1" cy="2.6" r="0.9" stroke-width="1.2"/>
+  <circle cx="11.1" cy="2.6" r="0.9" stroke-width="1.2"/>
+  <!-- Bottom pins -->
+  <path d="M8.1 12.2 L8.1 14.6 M11.1 12.2 L11.1 14.6" stroke-width="1.3"/>
+  <circle cx="8.1" cy="15.6" r="0.9" stroke-width="1.2"/>
+  <circle cx="11.1" cy="15.6" r="0.9" stroke-width="1.2"/>
+  <!-- Left pins -->
+  <path d="M6.5 7.6 L4.1 7.6 M6.5 10.6 L4.1 10.6" stroke-width="1.3"/>
+  <circle cx="3.1" cy="7.6" r="0.9" stroke-width="1.2"/>
+  <circle cx="3.1" cy="10.6" r="0.9" stroke-width="1.2"/>
+  <!-- Right pins -->
+  <path d="M12.7 7.6 L15.1 7.6 M12.7 10.6 L15.1 10.6" stroke-width="1.3"/>
+  <circle cx="16.1" cy="7.6" r="0.9" stroke-width="1.2"/>
+  <circle cx="16.1" cy="10.6" r="0.9" stroke-width="1.2"/>
+  <!-- Crisp geometric AI letters -->
+  <path d="M7.8 10.5 L8.8 7.7 L9.4 7.7 L10.4 10.5 M8.2 9.6 L10.0 9.6" stroke-width="1.15"/>
+  <line x1="11.4" y1="7.7" x2="11.4" y2="10.5" stroke-width="1.15"/>
 </svg>

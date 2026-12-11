@@ -9,6 +9,7 @@
 #include "games/SnakeGameWidget.h"
 #include "games/TetrisWidget.h"
 #include "games/TicTacToeWidget.h"
+#include "services/ThemeService.h"
 
 #include <QDateTime>
 #include <QFrame>
@@ -51,8 +52,8 @@ QHBoxLayout* buildToolCardHeader(const QString& iconPath, const QString& title, 
     row->setContentsMargins(0, 0, 0, 0);
     row->setSpacing(10);
     auto* iconLbl = new QLabel(parent);
-    iconLbl->setPixmap(QIcon(iconPath).pixmap(28, 28));
-    iconLbl->setFixedSize(28, 28);
+    ThemeService::setThemedIconPixmap(iconLbl, iconPath, 22);
+    iconLbl->setFixedSize(22, 22);
     row->addWidget(iconLbl);
     auto* head = new QLabel(title, parent);
     head->setProperty("role", QStringLiteral("cardTitle"));
@@ -93,14 +94,15 @@ GamesWidget::GamesWidget(MoodRepository* moodRepo,
     subLabel->setProperty("role", QStringLiteral("muted"));
     headerCol->addWidget(subLabel);
 
-    auto* muteBtn = new QPushButton(QIcon(QStringLiteral(":/icons/ui/sound_on.svg")), tr("Sound On"), this);
+    auto* muteBtn = new QPushButton(tr("Sound On"), this);
+    ThemeService::setThemedIcon(muteBtn, QStringLiteral(":/icons/ui/sound_on.svg"));
     muteBtn->setIconSize(QSize(18, 18));
     muteBtn->setCheckable(true);
     muteBtn->setCursor(Qt::PointingHandCursor);
     connect(muteBtn, &QPushButton::toggled, this, [this, muteBtn](bool muted) {
         m_audio->setMuted(muted);
-        muteBtn->setIcon(QIcon(muted ? QStringLiteral(":/icons/ui/sound_off.svg")
-                                     : QStringLiteral(":/icons/ui/sound_on.svg")));
+        ThemeService::setThemedIcon(muteBtn, muted ? QStringLiteral(":/icons/ui/sound_off.svg")
+                                                   : QStringLiteral(":/icons/ui/sound_on.svg"));
         muteBtn->setText(muted ? tr("Muted") : tr("Sound On"));
     });
 
@@ -479,11 +481,9 @@ void GamesWidget::rebuildAchievementsTab() {
             text = QStringLiteral("%1: %2\nLocked")
                        .arg(def.title, def.description);
         }
-        auto* item = new QListWidgetItem(
-            QIcon(isUnlocked ? QStringLiteral(":/icons/ui/trophy.svg")
-                             : QStringLiteral(":/icons/lock.svg")),
-            text,
-            m_achievementsList);
+        auto* item = new QListWidgetItem(text, m_achievementsList);
+        ThemeService::setThemedIcon(item, isUnlocked ? QStringLiteral(":/icons/ui/trophy.svg")
+                                                     : QStringLiteral(":/icons/lock.svg"));
         if (!isUnlocked) {
             item->setForeground(palette().color(QPalette::Disabled, QPalette::Text));
         }

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "games/GratitudeJournalWidget.h"
 
+#include "services/ThemeService.h"
+
 #include <QDateTime>
 #include <QFile>
 #include <QHBoxLayout>
@@ -70,7 +72,8 @@ GratitudeJournalWidget::GratitudeJournalWidget(GratitudeRepository* repo,
     auto* saveBtn = new QPushButton(tr("Save Entry"), this);
     saveBtn->setProperty("primary", true);
 
-    m_reflectBtn = new QPushButton(QIcon(QStringLiteral(":/icons/ui/sparkle.svg")), tr("Reflect"), this);
+    m_reflectBtn = new QPushButton(tr("Reflect"), this);
+    ThemeService::setThemedIcon(m_reflectBtn, QStringLiteral(":/icons/ui/sparkle.svg"));
     m_reflectBtn->setIconSize(QSize(16, 16));
     m_reflectBtn->setToolTip(tr("Ask your local AI companion for a gentle reflection on this entry"));
     m_reflectBtn->setVisible(m_settingsRepo && m_settingsRepo->aiEnabled());

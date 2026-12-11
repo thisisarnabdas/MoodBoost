@@ -10,6 +10,7 @@
 #include "repositories/MoodRepository.h"
 #include "services/ArchiveService.h"
 #include "services/StreakService.h"
+#include "services/ThemeService.h"
 
 #include <QByteArray>
 #include <QCoreApplication>
@@ -17,8 +18,10 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QFrame>
 #include <QIcon>
 #include <QImage>
+#include <QLabel>
 #include <QTemporaryDir>
 #include <QTime>
 #include <QTimeZone>
@@ -83,6 +86,7 @@ private slots:
     void testArchiveResolvePlayableMediaFixtures();
     void testContentRepositoryAllMediaTypesAndBatch();
     void testEmbeddedSvgIconsRenderNonEmptyPixels();
+    void testLightDarkSwitchPreservesCardTextContrastAndAshWhiteIcons();
 };
 
 void TestServicesAndStreaks::testStreakAcrossTimeZonesAndDstTransitions() {
@@ -471,6 +475,65 @@ void TestServicesAndStreaks::testEmbeddedSvgIconsRenderNonEmptyPixels() {
         }
         QVERIFY2(nonTransparent > 40,
                  qPrintable(QStringLiteral("SVG icon rendered blank (missing qsvgicon plugin?): %1").arg(path)));
+    }
+}
+
+void TestServicesAndStreaks::testLightDarkSwitchPreservesCardTextContrastAndAshWhiteIcons() {
+    ThemeService theme;
+    VaultUiPrefs lightPrefs;
+    lightPrefs.theme = QStringLiteral("light");
+    VaultUiPrefs darkPrefs;
+    darkPrefs.theme = QStringLiteral("dark");
+
+    QFrame card;
+    card.setProperty("card", true);
+    auto* titleLbl = new QLabel(QStringLiteral("Daily Affirmation"), &card);
+    titleLbl->setProperty("role", QStringLiteral("cardTitle"));
+    auto* affLbl = new QLabel(QStringLiteral("Steady and calm"), &card);
+    affLbl->setProperty("role", QStringLiteral("affirmationText"));
+
+    // 1) Start in Light -> switch to Dark -> verify bright text on dark card
+    theme.applyUiPrefs(lightPrefs);
+    theme.applyUiPrefs(darkPrefs);
+    const QColor darkCardBg = card.palette().color(QPalette::Window);
+    const QColor darkTitleFg = titleLbl->palette().color(QPalette::WindowText);
+    const QColor darkAffFg = affLbl->palette().color(QPalette::WindowText);
+    QVERIFY2(darkCardBg.lightness() < 60, qPrintable(darkCardBg.name()));
+    QVERIFY2(darkTitleFg.lightness() > 200, qPrintable(darkTitleFg.name()));
+    QVERIFY2(darkAffFg.lightness() > 200, qPrintable(darkAffFg.name()));
+
+    // 2) Switch back to Light -> verify dark text on light card (no stale dark palette!)
+    theme.applyUiPrefs(lightPrefs);
+    const QColor lightCardBg = card.palette().color(QPalette::Window);
+    const QColor lightTitleFg = titleLbl->palette().color(QPalette::WindowText);
+    const QColor lightAffFg = affLbl->palette().color(QPalette::WindowText);
+    QVERIFY2(lightCardBg.lightness() > 230, qPrintable(lightCardBg.name()));
+    QVERIFY2(lightTitleFg.lightness() < 60, qPrintable(lightTitleFg.name()));
+    QVERIFY2(lightAffFg.lightness() < 60, qPrintable(lightAffFg.name()));
+
+    // 3) Verify Dark Mode SVG icons render in crisp ash white (#D8D8D8) and Light Mode in dark charcoal (#2B2B2B)
+    for (const QString& path : {QStringLiteral(":/icons/home.svg"),
+                                QStringLiteral(":/icons/companion.svg"),
+                                QStringLiteral(":/icons/tor.svg"),
+                                QStringLiteral(":/icons/ui/breathing.svg")}) {
+        const QImage darkImg = ThemeService::themedPixmap(path, 24, true).toImage().convertToFormat(QImage::Format_ARGB32);
+        const QImage lightImg = ThemeService::themedPixmap(path, 24, false).toImage().convertToFormat(QImage::Format_ARGB32);
+        int darkBrightPx = 0;
+        int lightDarkPx = 0;
+        for (int y = 0; y < darkImg.height(); ++y) {
+            const QRgb* dr = reinterpret_cast<const QRgb*>(darkImg.constScanLine(y));
+            const QRgb* lr = reinterpret_cast<const QRgb*>(lightImg.constScanLine(y));
+            for (int x = 0; x < darkImg.width(); ++x) {
+                if (qAlpha(dr[x]) > 180 && qRed(dr[x]) >= 200 && qGreen(dr[x]) >= 200 && qBlue(dr[x]) >= 200) {
+                    ++darkBrightPx;
+                }
+                if (qAlpha(lr[x]) > 180 && qRed(lr[x]) <= 70 && qGreen(lr[x]) <= 70 && qBlue(lr[x]) <= 70) {
+                    ++lightDarkPx;
+                }
+            }
+        }
+        QVERIFY2(darkBrightPx > 20, qPrintable(QStringLiteral("Dark SVG not ash-white: %1").arg(path)));
+        QVERIFY2(lightDarkPx > 20, qPrintable(QStringLiteral("Light SVG not dark charcoal: %1").arg(path)));
     }
 }
 

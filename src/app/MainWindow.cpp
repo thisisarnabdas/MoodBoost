@@ -157,7 +157,8 @@ void MainWindow::buildMenuBar()
     m_closeVaultAction->setShortcut(QKeySequence::Close);
     connect(m_closeVaultAction, &QAction::triggered, this, &MainWindow::onCloseVault);
 
-    m_lockAction = vaultMenu->addAction(QIcon(QStringLiteral(":/icons/lock.svg")), tr("&Lock Vault"));
+    m_lockAction = vaultMenu->addAction(tr("&Lock Vault"));
+    ThemeService::setThemedIcon(m_lockAction, QStringLiteral(":/icons/lock.svg"));
     m_lockAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+L")));
     connect(m_lockAction, &QAction::triggered, this, &MainWindow::executeLockSequence);
 
@@ -171,7 +172,8 @@ void MainWindow::buildMenuBar()
 
     vaultMenu->addSeparator();
 
-    m_settingsAction = vaultMenu->addAction(QIcon(QStringLiteral(":/icons/settings.svg")), tr("&Settings…"));
+    m_settingsAction = vaultMenu->addAction(tr("&Settings…"));
+    ThemeService::setThemedIcon(m_settingsAction, QStringLiteral(":/icons/settings.svg"));
     m_settingsAction->setShortcut(QKeySequence::Preferences);
     connect(m_settingsAction, &QAction::triggered, this, &MainWindow::onOpenSettingsDialog);
 
@@ -187,7 +189,8 @@ void MainWindow::buildMenuBar()
     // 2. View Menu (Theme -> Automatic / Light / Dark + Navigation)
     auto* viewMenu = menuBar()->addMenu(tr("&View"));
 
-    auto* themeSubMenu = viewMenu->addMenu(QIcon(QStringLiteral(":/icons/theme.svg")), tr("&Theme"));
+    auto* themeSubMenu = viewMenu->addMenu(tr("&Theme"));
+    ThemeService::setThemedIcon(themeSubMenu->menuAction(), QStringLiteral(":/icons/theme.svg"));
     m_themeActionGroup = new QActionGroup(this);
     m_themeActionGroup->setExclusive(true);
 
@@ -242,7 +245,8 @@ void MainWindow::buildMenuBar()
     // 3. Tools Menu
     auto* toolsMenu = menuBar()->addMenu(tr("&Tools"));
 
-    m_quickCheckInAction = toolsMenu->addAction(QIcon(QStringLiteral(":/icons/journal.svg")), tr("New Mood &Entry"));
+    m_quickCheckInAction = toolsMenu->addAction(tr("New Mood &Entry"));
+    ThemeService::setThemedIcon(m_quickCheckInAction, QStringLiteral(":/icons/journal.svg"));
     m_quickCheckInAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+N")));
     connect(m_quickCheckInAction, &QAction::triggered, this, [this]() {
         if (m_navSidebar) {
@@ -250,7 +254,8 @@ void MainWindow::buildMenuBar()
         }
     });
 
-    m_breathingAction = toolsMenu->addAction(QIcon(QStringLiteral(":/icons/games.svg")), tr("&Breathing Exercise"));
+    m_breathingAction = toolsMenu->addAction(tr("&Breathing Exercise"));
+    ThemeService::setThemedIcon(m_breathingAction, QStringLiteral(":/icons/games.svg"));
     m_breathingAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+B")));
     connect(m_breathingAction, &QAction::triggered, this, [this]() {
         if (m_navSidebar && m_gamesWidget) {
@@ -274,7 +279,8 @@ void MainWindow::buildMenuBar()
     // 4. Help Menu (Support, Report a Bug / Feedback, About)
     auto* helpMenu = menuBar()->addMenu(tr("&Help"));
 
-    auto* supportAct = helpMenu->addAction(QIcon(QStringLiteral(":/icons/help.svg")), tr("&Need Help? Support & Crisis Resources…"));
+    auto* supportAct = helpMenu->addAction(tr("&Need Help? Support & Crisis Resources…"));
+    ThemeService::setThemedIcon(supportAct, QStringLiteral(":/icons/help.svg"));
     supportAct->setShortcut(QKeySequence::HelpContents);
     connect(supportAct, &QAction::triggered, this, &MainWindow::showSupportResourcesDialog);
 
@@ -748,16 +754,21 @@ void MainWindow::buildMainContainer()
     m_navSidebar->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     m_navSidebar->setAccessibleName(tr("Main navigation sidebar"));
 
-    // Order: AI Companion is cleanly ABOVE Profile & Settings
-    m_navSidebar->addItem(new QListWidgetItem(QIcon(QStringLiteral(":/icons/home.svg")), tr("Home")));
-    m_navSidebar->addItem(new QListWidgetItem(QIcon(QStringLiteral(":/icons/journal.svg")), tr("Mood Journal")));
-    m_navSidebar->addItem(new QListWidgetItem(QIcon(QStringLiteral(":/icons/analytics.svg")), tr("Analytics")));
-    m_navSidebar->addItem(new QListWidgetItem(QIcon(QStringLiteral(":/icons/library.svg")), tr("Wellness Library")));
-    m_navSidebar->addItem(new QListWidgetItem(QIcon(QStringLiteral(":/icons/tasks.svg")), tr("To-Do & Focus")));
-    m_navSidebar->addItem(new QListWidgetItem(QIcon(QStringLiteral(":/icons/games.svg")), tr("Mindfulness & Games")));
-    m_navSidebar->addItem(new QListWidgetItem(QIcon(QStringLiteral(":/icons/companion.svg")), tr("AI Companion")));
-    m_navSidebar->addItem(new QListWidgetItem(QIcon(QStringLiteral(":/icons/tor.svg")), tr("Anonymous Chat (Tor)")));
-    m_navSidebar->addItem(new QListWidgetItem(QIcon(QStringLiteral(":/icons/profile.svg")), tr("Profile & Settings")));
+    // Order: AI Companion is cleanly ABOVE Profile & Settings (uniform KeePassXC-style monochrome SVGs)
+    auto addNavEntry = [this](const QString& iconPath, const QString& label) {
+        auto* item = new QListWidgetItem(label);
+        ThemeService::setThemedIcon(item, iconPath);
+        m_navSidebar->addItem(item);
+    };
+    addNavEntry(QStringLiteral(":/icons/home.svg"), tr("Home"));
+    addNavEntry(QStringLiteral(":/icons/journal.svg"), tr("Mood Journal"));
+    addNavEntry(QStringLiteral(":/icons/analytics.svg"), tr("Analytics"));
+    addNavEntry(QStringLiteral(":/icons/library.svg"), tr("Wellness Library"));
+    addNavEntry(QStringLiteral(":/icons/tasks.svg"), tr("To-Do & Focus"));
+    addNavEntry(QStringLiteral(":/icons/games.svg"), tr("Mindfulness & Games"));
+    addNavEntry(QStringLiteral(":/icons/companion.svg"), tr("AI Companion"));
+    addNavEntry(QStringLiteral(":/icons/tor.svg"), tr("Anonymous Chat (Tor)"));
+    addNavEntry(QStringLiteral(":/icons/profile.svg"), tr("Profile & Settings"));
 
     m_viewStack = new QStackedWidget(splitter);
 
