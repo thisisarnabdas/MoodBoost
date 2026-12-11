@@ -52,10 +52,18 @@ int main(int argc, char* argv[])
     moodboost::hardenProcessSecurity();
     qInstallMessageHandler(privacySafeMessageHandler);
 
+#if defined(Q_OS_LINUX)
+    // Prefer native Wayland whenever a Wayland compositor is present, with X11 fallback only if needed.
+    if (qEnvironmentVariableIsEmpty("QT_QPA_PLATFORM") && !qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY")) {
+        qputenv("QT_QPA_PLATFORM", QByteArrayLiteral("wayland;xcb"));
+    }
+#endif
+
     QApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("MoodBoost"));
     app.setApplicationVersion(QStringLiteral("2.0.0"));
     app.setOrganizationName(QStringLiteral("MoodBoost"));
+    app.setDesktopFileName(QStringLiteral("io.moodboost.MoodBoost"));
     app.setWindowIcon(QIcon(QStringLiteral(":/icons/app_logo.png")));
 
     moodboost::SingleInstanceGuard guard;

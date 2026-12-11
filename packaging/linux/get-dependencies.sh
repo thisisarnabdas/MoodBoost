@@ -9,7 +9,7 @@ echo "---------------------------------------------------------------"
 pacman -Syu --noconfirm --needed \
 	base-devel cmake ninja pkgconf git curl wget file patchelf python tar gzip \
 	strace xorg-server-xvfb zsync desktop-file-utils \
-	qt6-base qt6-multimedia qt6-multimedia-ffmpeg qt6-tools \
+	qt6-base qt6-wayland qt6-multimedia qt6-multimedia-ffmpeg qt6-tools \
 	qt6ct kvantum lxqt-qtplugin \
 	sqlcipher openssl botan llama-cpp tor
 

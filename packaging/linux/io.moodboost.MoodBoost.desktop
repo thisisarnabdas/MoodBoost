@@ -8,4 +8,4 @@ Icon=moodboost
 Terminal=false
 Categories=Utility;Qt;
 Keywords=mood;journal;wellness;encrypted;sqlcipher;tor;ai;mindfulness;
-StartupWMClass=moodboost
+StartupWMClass=io.moodboost.MoodBoost

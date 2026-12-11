@@ -11,9 +11,26 @@ export UPINFO="gh-releases-zsync|${GITHUB_REPOSITORY%/*}|${GITHUB_REPOSITORY#*/}
 export ICON=/usr/share/icons/hicolor/256x256/apps/moodboost.png
 export DESKTOP=/usr/share/applications/io.moodboost.MoodBoost.desktop
 export MAIN_BIN=moodboost
+export DEPLOY_OPENGL=1
 
-# Deploy MoodBoost, bundled Tor binary + GeoIP data, and llama.cpp/GGML backends via sharun
-quick-sharun /usr/bin/moodboost /usr/bin/tor /usr/share/tor /usr/lib/libggml*.so*
+# Deploy MoodBoost, native Qt 6 Wayland plugins, bundled Tor binary + GeoIP data, and llama.cpp/GGML backends via sharun
+quick-sharun \
+	/usr/bin/moodboost \
+	/usr/bin/tor \
+	/usr/share/tor \
+	/usr/lib/libggml*.so* \
+	/usr/lib/qt6/plugins/platforms/libqwayland*.so \
+	/usr/lib/qt6/plugins/wayland-shell-integration \
+	/usr/lib/qt6/plugins/wayland-decoration-client \
+	/usr/lib/qt6/plugins/wayland-graphics-integration-client
+
+# Verify native Wayland QPA plugins were bundled into AppDir
+if ! find ./AppDir -name 'libqwayland*.so' | grep -q .; then
+	echo "ERROR: Native Qt 6 Wayland platform plugin (libqwayland*.so) missing from AppDir!" >&2
+	exit 1
+fi
+echo "Verified native Qt 6 Wayland plugins in AppDir:"
+find ./AppDir -name '*wayland*.so' | sort
 
 # Turn AppDir into DwarFS + uruntime portable Anylinux AppImage
 quick-sharun --make-appimage
