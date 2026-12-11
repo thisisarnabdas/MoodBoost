@@ -133,30 +133,61 @@ QString ArchiveService::sanitizeLuceneTerms(const QString& rawInput) {
 QString ArchiveService::fixedQueryForCategory(const QString& category) {
     const QString normalized = category.trimmed().toLower();
     if (normalized == QLatin1String("stress relief")) {
-        return QStringLiteral("stress relief relaxation calm");
+        return QStringLiteral("relaxation OR calm OR stress relief");
     }
     if (normalized == QLatin1String("anxiety")) {
-        return QStringLiteral("anxiety breathing grounding calm");
+        return QStringLiteral("anxiety OR breathing OR calming meditation");
     }
     if (normalized == QLatin1String("motivation")) {
-        return QStringLiteral("motivation inspiration positive mindset");
+        return QStringLiteral("motivation OR inspiration OR positive mindset");
     }
     if (normalized == QLatin1String("mindfulness")) {
-        return QStringLiteral("mindfulness meditation awareness peace");
+        return QStringLiteral("mindfulness OR meditation OR awareness");
     }
-    return QStringLiteral("mindfulness meditation relaxation wellness");
+    return QStringLiteral("mindfulness OR meditation OR relaxation");
 }
 
-QUrl ArchiveService::buildSearchUrl(const QString& sanitizedTerms, int page, int rows) {
-    QString terms = sanitizeLuceneTerms(sanitizedTerms);
-    if (terms.isEmpty()) {
-        terms = fixedQueryForCategory(QStringLiteral("All"));
+QUrl ArchiveService::buildSearchUrl(const QString& sanitizedTerms,
+                                    int page,
+                                    int rows,
+                                    const QString& mediaTypeFilter) {
+    // Allow intentional OR operators from category presets while stripping dangerous Lucene syntax from raw input
+    QString raw = sanitizedTerms.trimmed();
+    QString termClause;
+    if (raw.contains(QStringLiteral(" OR "))) {
+        const QStringList branches = raw.split(QStringLiteral(" OR "), Qt::SkipEmptyParts);
+        QStringList cleanBranches;
+        for (const QString& b : branches) {
+            const QString cb = sanitizeLuceneTerms(b);
+            if (!cb.isEmpty()) {
+                cleanBranches.append(cb.contains(QLatin1Char(' '))
+                                         ? QStringLiteral("\"%1\"").arg(cb)
+                                         : cb);
+            }
+        }
+        termClause = cleanBranches.join(QStringLiteral(" OR "));
+    } else {
+        termClause = sanitizeLuceneTerms(raw);
+    }
+
+    if (termClause.isEmpty()) {
+        termClause = QStringLiteral("mindfulness OR meditation OR relaxation");
+    }
+
+    const QString mtLower = mediaTypeFilter.trimmed().toLower();
+    QString mediaClause;
+    if (mtLower == QLatin1String("audio")) {
+        mediaClause = QStringLiteral("mediatype:audio");
+    } else if (mtLower == QLatin1String("movies") || mtLower == QLatin1String("video")) {
+        mediaClause = QStringLiteral("mediatype:movies");
+    } else {
+        mediaClause = QStringLiteral("mediatype:(audio OR movies)");
     }
 
     const QString queryExpr =
-        QStringLiteral("(%1) AND mediatype:(movies OR audio) AND "
-                       "(collection:(%2) OR licenseurl:*creativecommons* OR licenseurl:*publicdomain*)")
-            .arg(terms, QStringLiteral(MOODBOOST_IA_COLLECTION));
+        QStringLiteral("(title:(%1)^3 OR subject:(%1)^2 OR (%1)) AND %2 AND "
+                       "(collection:(%3) OR licenseurl:*creativecommons* OR licenseurl:*publicdomain*)")
+            .arg(termClause, mediaClause, QStringLiteral(MOODBOOST_IA_COLLECTION));
 
     QUrl url(QStringLiteral("https://archive.org/advancedsearch.php"));
     QUrlQuery query;
@@ -276,12 +307,25 @@ bool ArchiveService::resolvePlayableMediaFromMetadata(const QString& identifier,
 
     static const QStringList videoFormats = {
         QStringLiteral("h.264"),
-        QStringLiteral("MPEG4")
+        QStringLiteral("h.264 IA"),
+        QStringLiteral("MPEG4"),
+        QStringLiteral("512Kb MPEG4"),
+        QStringLiteral("Matroska"),
+        QStringLiteral("WebM"),
+        QStringLiteral("Ogg Video")
     };
     static const QStringList audioFormats = {
         QStringLiteral("VBR MP3"),
         QStringLiteral("MP3"),
-        QStringLiteral("Ogg Vorbis")
+        QStringLiteral("128Kbps MP3"),
+        QStringLiteral("64Kbps MP3"),
+        QStringLiteral("Ogg Vorbis"),
+        QStringLiteral("M4A"),
+        QStringLiteral("AAC"),
+        QStringLiteral("Flac"),
+        QStringLiteral("24bit Flac"),
+        QStringLiteral("WAVE"),
+        QStringLiteral("Apple Lossless Audio")
     };
 
     const bool preferAudio =
@@ -302,6 +346,31 @@ bool ArchiveService::resolvePlayableMediaFromMetadata(const QString& identifier,
         }
         if (chosen) {
             break;
+        }
+    }
+
+    // Secondary fallback: match common playable audio/video file extensions
+    if (!chosen) {
+        static const QStringList audioExts = {
+            QStringLiteral(".mp3"), QStringLiteral(".ogg"), QStringLiteral(".opus"),
+            QStringLiteral(".m4a"), QStringLiteral(".flac"), QStringLiteral(".wav")
+        };
+        static const QStringList videoExts = {
+            QStringLiteral(".mp4"), QStringLiteral(".m4v"), QStringLiteral(".webm"),
+            QStringLiteral(".mkv"), QStringLiteral(".ogv")
+        };
+        QStringList exts = preferAudio ? audioExts : videoExts;
+        exts.append(preferAudio ? videoExts : audioExts);
+        for (const QString& ext : exts) {
+            for (const CandidateFile& c : candidates) {
+                if (c.name.endsWith(ext, Qt::CaseInsensitive)) {
+                    chosen = &c;
+                    break;
+                }
+            }
+            if (chosen) {
+                break;
+            }
         }
     }
 
@@ -334,13 +403,16 @@ QUrl ArchiveService::buildThumbnailUrl(const QString& identifier) {
     return QUrl::fromEncoded(QStringLiteral("https://archive.org/services/img/%1").arg(encodedId).toUtf8());
 }
 
-void ArchiveService::search(const QString& userOrCategoryTerms, const QString& categoryTag, int page) {
-    QString terms = sanitizeLuceneTerms(userOrCategoryTerms);
+void ArchiveService::search(const QString& userOrCategoryTerms,
+                            const QString& categoryTag,
+                            int page,
+                            const QString& mediaTypeFilter) {
+    QString terms = userOrCategoryTerms.trimmed();
     if (terms.isEmpty()) {
         terms = fixedQueryForCategory(categoryTag);
     }
 
-    const QUrl url = buildSearchUrl(terms, page, 24);
+    const QUrl url = buildSearchUrl(terms, page, 24, mediaTypeFilter);
     enqueueGet(url, [this, categoryTag](QNetworkReply* reply) {
         if (reply->error() != QNetworkReply::NoError) {
             emit searchFailed(reply->errorString());

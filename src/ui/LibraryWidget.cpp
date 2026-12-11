@@ -74,11 +74,30 @@ LibraryWidget::LibraryWidget(ContentRepository* contentRepo,
     auto* dlLayout = new QHBoxLayout(m_disclosureBanner);
     dlLayout->setContentsMargins(16, 10, 16, 10);
     auto* discText = new QLabel(
-        tr("Searches and playback connect directly to archive.org, which will see your IP address and search terms."),
+        tr("Online mode enabled: searches and playback connect directly to archive.org, which will see your IP address and search terms."),
         m_disclosureBanner);
     discText->setWordWrap(true);
     dlLayout->addWidget(discText);
     root->addWidget(m_disclosureBanner);
+
+    // Inline 1-click opt-in banner when online archive.org search is currently disabled
+    m_enableOnlineBanner = new QFrame(this);
+    m_enableOnlineBanner->setObjectName(QStringLiteral("BannerInfo"));
+    m_enableOnlineBanner->hide();
+    auto* eoLayout = new QHBoxLayout(m_enableOnlineBanner);
+    eoLayout->setContentsMargins(16, 10, 16, 10);
+    eoLayout->setSpacing(12);
+    auto* eoLbl = new QLabel(
+        tr("Offline library active. Want to search & stream free audio/video from Internet Archive (archive.org)? (Enabling connects directly to archive.org.)"),
+        m_enableOnlineBanner);
+    eoLbl->setWordWrap(true);
+    eoLayout->addWidget(eoLbl, 1);
+    auto* enableOnlineBtn = new QPushButton(tr("Enable Internet Archive Search"), m_enableOnlineBanner);
+    enableOnlineBtn->setProperty("primary", true);
+    enableOnlineBtn->setCursor(Qt::PointingHandCursor);
+    connect(enableOnlineBtn, &QPushButton::clicked, this, &LibraryWidget::onEnableOnlineContentClicked);
+    eoLayout->addWidget(enableOnlineBtn);
+    root->addWidget(m_enableOnlineBanner);
 
     // Search & Filters Card — keeps search bar and vertically aligned chip rows neatly grouped
     auto* filterCard = new QFrame(this);
@@ -306,7 +325,23 @@ LibraryWidget::LibraryWidget(ContentRepository* contentRepo,
         connect(m_archiveService, &ArchiveService::searchFinished, this,
                 [this](const ArchiveSearchPage& page, const QString& categoryTag) {
                     QVector<UnifiedContentItem> items;
-                    items.reserve(page.items.size());
+
+                    // When Format is "All" and we're on page 1, include matching curated offline guides at the top
+                    const QString type = m_typeGroup->checkedButton()
+                                             ? m_typeGroup->checkedButton()->property("filterValue").toString()
+                                             : QStringLiteral("All");
+                    const QString query = m_searchEdit->text().trimmed();
+                    if (m_onlinePage == 1 && type == QStringLiteral("All") && m_contentRepo) {
+                        const auto offlineMatches = RecommendationService::buildOfflineFeed(
+                            m_localItems, *m_contentRepo, categoryTag, QStringLiteral("All"), query);
+                        for (const auto& loc : offlineMatches) {
+                            if (!loc.isOnline && !loc.isSavedOfflineStub) {
+                                items.append(loc);
+                            }
+                        }
+                    }
+
+                    int onlineAdded = 0;
                     for (const auto& raw : page.items) {
                         CachedContentItem item = raw;
                         if (item.category.isEmpty() && categoryTag != QStringLiteral("All")) {
@@ -319,12 +354,17 @@ LibraryWidget::LibraryWidget(ContentRepository* contentRepo,
                         UnifiedContentItem u = cachedToUnified(item);
                         u.isSavedOfflineStub = false;
                         items.append(u);
+                        ++onlineAdded;
                         m_archiveService->requestThumbnail(item.identifier);
                     }
                     m_resultsModel->setItems(items);
                     m_statusBannerLabel->setText(
-                        items.isEmpty() ? tr("No archive.org items matched your query.")
-                                        : tr("Showing %1 results from archive.org.").arg(items.size()));
+                        onlineAdded == 0
+                            ? tr("No archive.org items matched your query (%1 total found). Try broader terms.").arg(page.numFound)
+                            : tr("Showing %1 online results from archive.org (page %2 of %3 total matches). Click any item to stream.")
+                                  .arg(onlineAdded)
+                                  .arg(m_onlinePage)
+                                  .arg(page.numFound));
                     m_statusBannerLabel->show();
                 });
 
@@ -333,7 +373,16 @@ LibraryWidget::LibraryWidget(ContentRepository* contentRepo,
                     m_statusBannerLabel->setText(
                         tr("Could not reach archive.org (%1). Showing offline wellness library.").arg(errorMessage));
                     m_statusBannerLabel->show();
-                    onCategoryOrTypeChanged();
+                    if (m_contentRepo) {
+                        const QString category = m_categoryGroup->checkedButton()
+                                                     ? m_categoryGroup->checkedButton()->property("filterValue").toString()
+                                                     : QStringLiteral("All");
+                        const QString type = m_typeGroup->checkedButton()
+                                                 ? m_typeGroup->checkedButton()->property("filterValue").toString()
+                                                 : QStringLiteral("All");
+                        m_resultsModel->setItems(
+                            RecommendationService::buildOfflineFeed(m_localItems, *m_contentRepo, category, type, m_searchEdit->text().trimmed()));
+                    }
                 });
 
         connect(m_archiveService, &ArchiveService::mediaResolved, this,
@@ -423,6 +472,7 @@ void LibraryWidget::refreshLibrary()
     const bool aiReady = m_settingsRepo && m_settingsRepo->aiEnabled() && m_aiService && m_aiService->isModelReadyOnDisk();
 
     m_disclosureBanner->setVisible(online);
+    m_enableOnlineBanner->setVisible(!online);
     m_findOnlineBtn->setVisible(online);
     m_suggestAiBtn->setVisible(online && aiReady);
     if (!online || !aiReady) {
@@ -442,6 +492,30 @@ void LibraryWidget::refreshLibrary()
     }
 
     onCategoryOrTypeChanged();
+}
+
+QString LibraryWidget::currentMediaTypeFilter() const
+{
+    const QString type = m_typeGroup->checkedButton()
+                             ? m_typeGroup->checkedButton()->property("filterValue").toString()
+                             : QStringLiteral("All");
+    if (type == QStringLiteral("Audio")) {
+        return QStringLiteral("audio");
+    }
+    if (type == QStringLiteral("Video")) {
+        return QStringLiteral("movies");
+    }
+    return QString();
+}
+
+void LibraryWidget::onEnableOnlineContentClicked()
+{
+    if (!m_settingsRepo) {
+        return;
+    }
+    m_settingsRepo->setOnlineContentEnabled(true);
+    refreshLibrary();
+    onFindMoreOnlineClicked();
 }
 
 void LibraryWidget::filterToAudio()
@@ -468,6 +542,28 @@ void LibraryWidget::onCategoryOrTypeChanged()
                              ? m_typeGroup->checkedButton()->property("filterValue").toString()
                              : QStringLiteral("All");
     const QString query = m_searchEdit->text().trimmed();
+    const bool online = m_settingsRepo && m_settingsRepo->onlineContentEnabled();
+    const bool wantsOnlineMedia = (type == QStringLiteral("Video") || type == QStringLiteral("Audio"));
+
+    // Auto-search archive.org immediately when user picks Audio or Video while online search is enabled!
+    if (wantsOnlineMedia && online && m_archiveService) {
+        m_onlinePage = 1;
+        m_lastOnlineTerms = query.isEmpty() ? ArchiveService::fixedQueryForCategory(category) : query;
+        m_lastOnlineCategory = category;
+        m_lastOnlineMediaFilter = currentMediaTypeFilter();
+        m_statusBannerLabel->setText(tr("Searching archive.org for %1…").arg(type.toLower()));
+        m_statusBannerLabel->show();
+        m_archiveService->search(m_lastOnlineTerms, category, m_onlinePage, m_lastOnlineMediaFilter);
+        return;
+    }
+
+    if (wantsOnlineMedia && !online) {
+        m_statusBannerLabel->setText(
+            tr("Audio & Video streaming comes from archive.org. Click 'Enable Internet Archive Search' above to browse online media."));
+        m_statusBannerLabel->show();
+    } else {
+        m_statusBannerLabel->hide();
+    }
 
     m_resultsModel->setItems(
         RecommendationService::buildOfflineFeed(m_localItems, *m_contentRepo, category, type, query));
@@ -484,12 +580,16 @@ void LibraryWidget::onSearchSubmitted()
                                  ? m_categoryGroup->checkedButton()->property("filterValue").toString()
                                  : QStringLiteral("All");
 
-    const bool wantsOnlineMedia = (type == QStringLiteral("Video") || type == QStringLiteral("Audio"));
-    if (online && m_archiveService && (!query.isEmpty() || wantsOnlineMedia)) {
-        const QString effectiveTerms = query.isEmpty() ? ArchiveService::fixedQueryForCategory(category) : query;
-        m_statusBannerLabel->setText(tr("Searching archive.org..."));
+    const bool isOfflineOnlyFormat =
+        (type == QStringLiteral("Articles") || type == QStringLiteral("Exercises") || type == QStringLiteral("Meditations"));
+    if (online && m_archiveService && !isOfflineOnlyFormat) {
+        m_onlinePage = 1;
+        m_lastOnlineTerms = query.isEmpty() ? ArchiveService::fixedQueryForCategory(category) : query;
+        m_lastOnlineCategory = category;
+        m_lastOnlineMediaFilter = currentMediaTypeFilter();
+        m_statusBannerLabel->setText(tr("Searching archive.org…"));
         m_statusBannerLabel->show();
-        m_archiveService->search(effectiveTerms, category);
+        m_archiveService->search(m_lastOnlineTerms, category, m_onlinePage, m_lastOnlineMediaFilter);
         return;
     }
 
@@ -506,10 +606,23 @@ void LibraryWidget::onFindMoreOnlineClicked()
     const QString category = m_categoryGroup->checkedButton()
                                  ? m_categoryGroup->checkedButton()->property("filterValue").toString()
                                  : QStringLiteral("All");
-    const QString fixedTerms = ArchiveService::fixedQueryForCategory(category);
-    m_statusBannerLabel->setText(tr("Loading curated %1 media from archive.org...").arg(category));
+    const QString query = m_searchEdit->text().trimmed();
+    const QString effectiveTerms = query.isEmpty() ? ArchiveService::fixedQueryForCategory(category) : query;
+    const QString mediaFilter = currentMediaTypeFilter();
+
+    if (effectiveTerms == m_lastOnlineTerms && category == m_lastOnlineCategory
+        && mediaFilter == m_lastOnlineMediaFilter) {
+        ++m_onlinePage;
+    } else {
+        m_onlinePage = 1;
+        m_lastOnlineTerms = effectiveTerms;
+        m_lastOnlineCategory = category;
+        m_lastOnlineMediaFilter = mediaFilter;
+    }
+
+    m_statusBannerLabel->setText(tr("Loading %1 media from archive.org (page %2)…").arg(category).arg(m_onlinePage));
     m_statusBannerLabel->show();
-    m_archiveService->search(fixedTerms, category);
+    m_archiveService->search(effectiveTerms, category, m_onlinePage, mediaFilter);
 }
 
 void LibraryWidget::onSuggestSearchesClicked()
@@ -560,11 +673,19 @@ void LibraryWidget::openOnlineItem(const UnifiedContentItem& item)
         m_contentRepo->recordView(QStringLiteral("ia"), item.idOrIdentifier);
     }
 
+    const QString archivePageUrl =
+        QStringLiteral("https://archive.org/details/%1")
+            .arg(QString::fromUtf8(QUrl::toPercentEncoding(item.idOrIdentifier)));
+    const QString licenseLink = item.licenseUrl.isEmpty()
+                                    ? QString()
+                                    : QStringLiteral(" • <a href=\"%1\">License</a>").arg(item.licenseUrl.toHtmlEscaped());
     m_articleViewer->setHtml(
-        QStringLiteral("<h2>%1</h2><p>%2</p><p><small>Source: Internet Archive (%3)</small></p>")
+        QStringLiteral("<h2>%1</h2><p>%2</p><p><small>Source: <a href=\"%3\">Internet Archive (%4)</a>%5</small></p>")
             .arg(item.title.toHtmlEscaped(),
                  item.summaryOrDescription.toHtmlEscaped(),
-                 item.idOrIdentifier.toHtmlEscaped()));
+                 archivePageUrl,
+                 item.idOrIdentifier.toHtmlEscaped(),
+                 licenseLink));
 
     const bool online = m_settingsRepo && m_settingsRepo->onlineContentEnabled();
     if (!online) {

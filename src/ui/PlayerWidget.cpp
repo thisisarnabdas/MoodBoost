@@ -96,6 +96,18 @@ PlayerWidget::PlayerWidget(QWidget* parent)
         m_playPauseBtn->setText(state == QMediaPlayer::PlayingState ? tr("Pause") : tr("Play"));
     });
 
+    connect(m_player, &QMediaPlayer::mediaStatusChanged, this, [this](QMediaPlayer::MediaStatus status) {
+        if (status == QMediaPlayer::LoadingMedia || status == QMediaPlayer::BufferingMedia) {
+            if (!m_titleLabel->text().endsWith(tr(" (Buffering…)"))) {
+                m_titleLabel->setText(m_titleLabel->text() + tr(" (Buffering…)"));
+            }
+        } else if (status == QMediaPlayer::BufferedMedia || status == QMediaPlayer::LoadedMedia) {
+            QString t = m_titleLabel->text();
+            t.remove(tr(" (Buffering…)"));
+            m_titleLabel->setText(t);
+        }
+    });
+
     connect(m_player, &QMediaPlayer::errorOccurred, this, [this](QMediaPlayer::Error, const QString& errStr) {
         if (!errStr.isEmpty()) {
             m_titleLabel->setText(tr("Playback error: %1").arg(errStr));

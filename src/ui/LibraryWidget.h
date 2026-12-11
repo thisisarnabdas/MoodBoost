@@ -40,11 +40,13 @@ private slots:
     void onCategoryOrTypeChanged();
     void onSearchSubmitted();
     void onFindMoreOnlineClicked();
+    void onEnableOnlineContentClicked();
     void onSuggestSearchesClicked();
     void onItemActivated(const QModelIndex& index);
     void onToggleFavoriteSelected();
 
 private:
+    QString currentMediaTypeFilter() const;
     void openLocalArticle(const UnifiedContentItem& item);
     void openOnlineItem(const UnifiedContentItem& item);
     void clearSuggestionChips();
@@ -60,6 +62,7 @@ private:
     ContentResultsModel* m_recommendedModel = nullptr;
 
     QFrame* m_disclosureBanner = nullptr;
+    QFrame* m_enableOnlineBanner = nullptr;
     QLabel* m_statusBannerLabel = nullptr;
     QLineEdit* m_searchEdit = nullptr;
     QPushButton* m_searchBtn = nullptr;
@@ -78,6 +81,10 @@ private:
     PlayerWidget* m_playerWidget = nullptr;
 
     quint64 m_pendingSuggestReqId = 0;
+    int m_onlinePage = 1;
+    QString m_lastOnlineTerms;
+    QString m_lastOnlineCategory;
+    QString m_lastOnlineMediaFilter;
     QString m_pendingPlayIdentifier;
     QString m_pendingPlayTitle;
 };

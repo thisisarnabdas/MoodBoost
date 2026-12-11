@@ -43,8 +43,11 @@ public:
     /// Fixed safe query terms for each wellness category chip (§4.6).
     static QString fixedQueryForCategory(const QString& category);
 
-    /// Builds the `https://archive.org/advancedsearch.php` URL with collection/license filter (§4.6).
-    static QUrl buildSearchUrl(const QString& sanitizedTerms, int page = 1, int rows = 24);
+    /// Builds the `https://archive.org/advancedsearch.php` URL with optional mediaTypeFilter ("audio" / "movies") & license filter (§4.6).
+    static QUrl buildSearchUrl(const QString& sanitizedTerms,
+                               int page = 1,
+                               int rows = 24,
+                               const QString& mediaTypeFilter = QString());
 
     /// Parses `advancedsearch.php?output=json` payload (exposed static for Qt Test fixtures §7).
     static bool parseSearchResponse(const QByteArray& jsonBytes, ArchiveSearchPage& outPage, QString* errorOut = nullptr);
@@ -59,7 +62,10 @@ public:
     static QUrl buildThumbnailUrl(const QString& identifier);
 
     /// Executes an asynchronous search (only called on explicit user action §4.6).
-    void search(const QString& userOrCategoryTerms, const QString& categoryTag, int page = 1);
+    void search(const QString& userOrCategoryTerms,
+                const QString& categoryTag,
+                int page = 1,
+                const QString& mediaTypeFilter = QString());
 
     /// Resolves playable `/download/{id}/{file}` URL via `/metadata/{id}`.
     void resolveMediaUrl(const QString& identifier, const QString& mediaType);

@@ -316,6 +316,28 @@ void TestServicesAndStreaks::testArchiveResolvePlayableMediaFixtures() {
         QVERIFY(!encodedUrl.contains(QStringLiteral("private_user_audit_log")));
     }
 
+    // Metadata containing real archive.org formats (128Kbps MP3 / 512Kb MPEG4) must resolve cleanly
+    {
+        const QByteArray realWorldAudio = QByteArrayLiteral(R"({
+            "files": [
+                {"name": "chapter01.mp3", "format": "128Kbps MP3"},
+                {"name": "chapter01_64kb.mp3", "format": "64Kbps MP3"}
+            ]
+        })");
+        ArchiveResolvedMedia resolved;
+        QString err;
+        QVERIFY2(ArchiveService::resolvePlayableMediaFromMetadata(
+                     QStringLiteral("calm_audiobook"), QStringLiteral("audio"), realWorldAudio, resolved, &err),
+                 qPrintable(err));
+        QCOMPARE(resolved.format, QStringLiteral("128Kbps MP3"));
+        QVERIFY(resolved.downloadUrl.toString().endsWith(QStringLiteral("/download/calm_audiobook/chapter01.mp3")));
+
+        const QUrl audioOnlyUrl = ArchiveService::buildSearchUrl(QStringLiteral("rain"), 1, 24, QStringLiteral("audio"));
+        QVERIFY(audioOnlyUrl.query(QUrl::FullyDecoded).contains(QStringLiteral("mediatype:audio")));
+        const QUrl videoOnlyUrl = ArchiveService::buildSearchUrl(QStringLiteral("yoga"), 1, 24, QStringLiteral("movies"));
+        QVERIFY(videoOnlyUrl.query(QUrl::FullyDecoded).contains(QStringLiteral("mediatype:movies")));
+    }
+
     // Metadata containing ONLY private files must be rejected
     {
         const QByteArray onlyPrivate = QByteArrayLiteral(R"({
