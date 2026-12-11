@@ -17,6 +17,8 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QIcon>
+#include <QImage>
 #include <QTemporaryDir>
 #include <QTime>
 #include <QTimeZone>
@@ -80,6 +82,7 @@ private slots:
     void testArchiveParseSearchResponseFixture();
     void testArchiveResolvePlayableMediaFixtures();
     void testContentRepositoryAllMediaTypesAndBatch();
+    void testEmbeddedSvgIconsRenderNonEmptyPixels();
 };
 
 void TestServicesAndStreaks::testStreakAcrossTimeZonesAndDstTransitions() {
@@ -438,6 +441,35 @@ void TestServicesAndStreaks::testContentRepositoryAllMediaTypesAndBatch() {
 
     contentRepo.recordView(QStringLiteral("ia"), QStringLiteral("meditations_aurelius"));
     QVERIFY(contentRepo.recentlyViewedRefs(QStringLiteral("ia"), 7).contains(QStringLiteral("meditations_aurelius")));
+}
+
+void TestServicesAndStreaks::testEmbeddedSvgIconsRenderNonEmptyPixels() {
+    const QStringList sampleIcons = {
+        QStringLiteral(":/icons/moods/happy.svg"),
+        QStringLiteral(":/icons/moods/anxious.svg"),
+        QStringLiteral(":/icons/ui/breathing.svg"),
+        QStringLiteral(":/icons/ui/trophy.svg"),
+        QStringLiteral(":/icons/ui/star_filled.svg"),
+        QStringLiteral(":/icons/home.svg")
+    };
+    for (const QString& path : sampleIcons) {
+        QVERIFY2(QFile::exists(path), qPrintable(QStringLiteral("Missing resource: %1").arg(path)));
+        const QIcon icon(path);
+        const QImage img = icon.pixmap(32, 32).toImage().convertToFormat(QImage::Format_ARGB32);
+        QCOMPARE(img.width(), 32);
+        QCOMPARE(img.height(), 32);
+        int nonTransparent = 0;
+        for (int y = 0; y < img.height(); ++y) {
+            const QRgb* row = reinterpret_cast<const QRgb*>(img.constScanLine(y));
+            for (int x = 0; x < img.width(); ++x) {
+                if (qAlpha(row[x]) > 0) {
+                    ++nonTransparent;
+                }
+            }
+        }
+        QVERIFY2(nonTransparent > 40,
+                 qPrintable(QStringLiteral("SVG icon rendered blank (missing qsvgicon plugin?): %1").arg(path)));
+    }
 }
 
 QTEST_MAIN(TestServicesAndStreaks)

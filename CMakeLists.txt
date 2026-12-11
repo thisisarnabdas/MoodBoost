@@ -31,6 +31,7 @@ find_package(Qt6 6.5 REQUIRED COMPONENTS
     Core
     Gui
     Widgets
+    Svg
     Network
     Multimedia
     MultimediaWidgets
@@ -262,6 +263,7 @@ target_link_libraries(moodboost_lib PUBLIC
     Qt6::Core
     Qt6::Gui
     Qt6::Widgets
+    Qt6::Svg
     Qt6::Network
     Qt6::Multimedia
     Qt6::MultimediaWidgets

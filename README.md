@@ -166,7 +166,7 @@ makensis.exe packaging\windows\moodboost.nsi
 # Ubuntu 24.04 / Debian dependencies
 sudo apt-get update
 sudo apt-get install -y build-essential cmake ninja-build pkg-config git \
-  qt6-base-dev qt6-wayland-dev qt6-multimedia-dev qt6-l10n-tools qt6-tools-dev-tools \
+  qt6-base-dev qt6-svg-dev qt6-wayland-dev qt6-multimedia-dev qt6-l10n-tools qt6-tools-dev-tools \
   libsqlcipher-dev libssl-dev libbotan-3-dev libgl1-mesa-dev
 
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
