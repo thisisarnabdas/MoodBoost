@@ -6,7 +6,7 @@
 [![Qt 6 Widgets](https://img.shields.io/badge/Qt-6%20Widgets%20(100%25%20QSS--Free)-41CD52.svg)](CMakeLists.txt)
 [![Platforms](https://img.shields.io/badge/Platforms-Windows%20x64%20%7C%20Linux%20AppImage-lightgrey.svg)](.github/workflows/build-and-release.yml)
 
-**Privacy-first, offline-capable desktop wellness companion built with Modern C++20 and 100% QSS-free native Qt 6 Widgets.**
+**Privacy-first, offline-capable desktop wellness companion app built with Modern C++20 and native Qt 6 Widgets.**
 
 MoodBoost combines an encrypted local mood journal, custom analytics, a curated offline wellness library, 8 built-in mindfulness tools & games, a Pomodoro task manager, an optional 100% local AI companion (`llama.cpp`), and an optional Tor-routed anonymous peer group chat — all wrapped in a clean, fast, KeePassXC-inspired native desktop interface.
 
@@ -23,7 +23,7 @@ MoodBoost combines an encrypted local mood journal, custom analytics, a curated 
   - Encrypted `.mbbackup` export & integrity-verified import (`sqlcipher_export` + `PRAGMA cipher_integrity_check`).
   - Configurable inactivity auto-lock (1–60 minutes), optional lock-on-minimize, and Secure Wipe.
 
-### 2. 100% Native, QSS-Free KeePassXC-Inspired Interface
+### 2. 100% Native Interface
 - **Zero Stylesheets (0 `.qss` files):** Styled exclusively with native Qt 6 Fusion + `QProxyStyle` and native OS typography (`Segoe UI` / system UI font).
 - **KeePassXC-Style Ergonomics:** Classic menu bar (`Vault`, `View → Theme`, `Tools`, `Help`), Automatic / Light / Dark palettes, resizable `QSplitter` workspace, and a clean boxed Unlock & Vault Setup experience.
 - **Multi-Language Ready:** Ships with Qt Linguist translations (`English`, `Español`, `বাংলা`) and live text scaling (85%–150%).
