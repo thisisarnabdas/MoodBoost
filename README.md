@@ -8,7 +8,7 @@
 
 **Privacy-first, offline-capable desktop wellness companion app built with Modern C++20 and native Qt 6 Widgets.**
 
-MoodBoost combines an encrypted local mood journal, custom analytics, a curated offline wellness library, 8 built-in mindfulness tools & games, a Pomodoro task manager, an optional 100% local AI companion (`llama.cpp`), and an optional Tor-routed anonymous peer group chat — all wrapped in a clean, fast, KeePassXC-inspired native desktop interface.
+MoodBoost combines an encrypted local mood journal, custom analytics, a 100% Internet Archive wellness library with automatic mood-based suggestions on the Home screen, 8 built-in mindfulness tools & games, a Pomodoro task manager, an optional 100% local AI companion (`llama.cpp`), and an optional Tor-routed anonymous peer group chat — all wrapped in a clean, fast, KeePassXC-inspired native desktop interface.
 
 ---
 
@@ -35,13 +35,10 @@ MoodBoost combines an encrypted local mood journal, custom analytics, a curated 
   - 7-day Catmull-Rom Spline Valence Trend chart (`MoodTrendChartWidget`) with interactive hover tooltips and best-day highlights
 - **Streaks & Gentle Reminders:** Milestone badges (`3, 7, 14, 30, 60, 100, 365` days), daily generic system-tray / in-app check-in reminders, and supportive check-in prompts.
 
-### 4. Curated Offline Wellness Library & Opt-In Media Streaming
-- **100% Offline Content Built-In:**
-  - 15 offline HTML wellness articles, meditations, and grounding guides
-  - 300 unique mood-grouped curated daily affirmations
-  - 60 gratitude journal prompts
-  - 12-country crisis & support helpline directory
-- **Opt-In Internet Archive Streaming:** Disabled by default; when enabled, searches `archive.org` over HTTPS with direct `QMediaPlayer` (FFmpeg) playback and explicit privacy disclosure.
+### 4. Internet Archive Wellness Library & Automatic Mood-Based Suggestions
+- **Automatic Home Screen Suggestions:** Whenever an internet connection is available, MoodBoost automatically suggests open-license books, quotes, songs, motivational speeches, and calming videos from **Internet Archive (`archive.org`)** tailored to your latest logged mood. Click any suggestion to read or play it right away.
+- **100% Internet Archive Library:** Browse by category (`Stress Relief`, `Anxiety`, `Motivation`, `Mindfulness`, `Quotes & Wisdom`) and format (`Books & Quotes`, `Songs & Audio`, `Speeches & Talks`, `Videos`), read book/text excerpts directly inside the app, stream audio/video via `QMediaPlayer` (FFmpeg), and save favorites to your encrypted vault.
+- **Built-In Essentials:** 300 unique mood-grouped daily affirmations, 60 gratitude journal prompts, and a 12-country crisis & support helpline directory.
 
 ### 5. Mindfulness Tools & 8 Built-In Native `QPainter` Games
 - **Mindfulness:** Animated **Box (`4-4-4-4`)** & **`4-7-8` Breathing Exercise**, plus an encrypted **Gratitude Journal**.

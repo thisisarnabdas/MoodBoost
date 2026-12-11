@@ -254,12 +254,14 @@ ProfileWidget::ProfileWidget(VaultService* vaultService,
     contTitle->setProperty("role", QStringLiteral("cardTitle"));
     contLayout->addWidget(contTitle);
 
-    m_onlineContentCheck = new QCheckBox(tr("Enable online wellness media search (Internet Archive)"), contentCard);
+    m_onlineContentCheck = new QCheckBox(
+        tr("Enable Internet Archive library & automatic mood-based suggestions (books, quotes, songs, speeches & videos)"),
+        contentCard);
     m_onlineContentCheck->setAccessibleName(tr("Enable online content"));
     contLayout->addWidget(m_onlineContentCheck);
 
     auto* onlineDisc = new QLabel(
-        tr("Privacy notice: When enabled, searches and playback connect directly to archive.org, which will see your IP address and search terms."),
+        tr("Privacy notice: Enabled by default for automatic mood-based suggestions and library access. Searches, text excerpts, and media playback connect directly to archive.org, which will see your IP address and search terms."),
         contentCard);
     onlineDisc->setProperty("role", QStringLiteral("muted"));
     onlineDisc->setWordWrap(true);

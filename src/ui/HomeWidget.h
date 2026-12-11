@@ -6,6 +6,7 @@
 #include "repositories/MoodRepository.h"
 #include "repositories/SettingsRepository.h"
 #include "services/AffirmationService.h"
+#include "services/ArchiveService.h"
 #include "services/StreakService.h"
 
 #include <QButtonGroup>
@@ -14,6 +15,7 @@
 #include <QListWidget>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QVector>
 #include <QWidget>
 
 namespace moodboost {
@@ -27,6 +29,7 @@ public:
                         AchievementRepository* achievementRepo,
                         AffirmationService* affirmationService,
                         StreakService* streakService,
+                        ArchiveService* archiveService,
                         AIService* aiService,
                         QWidget* parent = nullptr);
 
@@ -36,23 +39,29 @@ public:
 signals:
     void navigateToTasksRequested();
     void navigateToCalmingAudioRequested();
+    void navigateToLibraryRequested();
     void navigateToGamesRequested();
     void navigateToBreathingRequested();
     void navigateToSupportRequested();
+    void openArchiveItemRequested(const moodboost::CachedContentItem& item);
 
 private slots:
     void onQuickLogSubmitted();
     void onRefreshAffirmation();
     void onDismissSupportBanner();
+    void onRefreshMoodSuggestions();
+    void onSuggestionItemActivated(QListWidgetItem* listItem);
 
 private:
     void updateSupportBannerVisibility();
+    void fetchMoodSuggestionsIfNeeded(const QString& latestMoodKey, bool force);
 
     MoodRepository* m_moodRepo = nullptr;
     SettingsRepository* m_settingsRepo = nullptr;
     AchievementRepository* m_achievementRepo = nullptr;
     AffirmationService* m_affirmationService = nullptr;
     StreakService* m_streakService = nullptr;
+    ArchiveService* m_archiveService = nullptr;
     AIService* m_aiService = nullptr;
 
     QLabel* m_welcomeLabel = nullptr;
@@ -72,6 +81,15 @@ private:
     QPushButton* m_toggleMoreBtn = nullptr;
     QPlainTextEdit* m_quickNoteEdit = nullptr;
     QPushButton* m_saveQuickMoodBtn = nullptr;
+
+    QLabel* m_suggestionsMoodBadge = nullptr;
+    QLabel* m_suggestionsStatusLabel = nullptr;
+    QPushButton* m_refreshSuggestionsBtn = nullptr;
+    QListWidget* m_moodSuggestionsList = nullptr;
+    QVector<CachedContentItem> m_suggestedItems;
+    QString m_lastSuggestedMood;
+    bool m_hasLoadedSuggestions = false;
+    bool m_suggestionsInFlight = false;
 };
 
 } // namespace moodboost

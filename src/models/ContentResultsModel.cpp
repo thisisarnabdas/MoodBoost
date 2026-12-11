@@ -34,7 +34,7 @@ void ContentResultsModel::updateFavoriteState(const QString& idOrIdentifier, boo
         if (m_items.at(i).idOrIdentifier == idOrIdentifier) {
             m_items[i].isFavorite = isFavorite;
             const QModelIndex idx = index(i, 0);
-            emit dataChanged(idx, idx, {IsFavoriteRole, FullItemRole});
+            emit dataChanged(idx, idx, {Qt::DisplayRole, IsFavoriteRole, FullItemRole});
         }
     }
 }
@@ -53,7 +53,13 @@ QVariant ContentResultsModel::data(const QModelIndex& index, int role) const {
 
     const UnifiedContentItem& item = m_items.at(index.row());
     switch (role) {
-    case Qt::DisplayRole:
+    case Qt::DisplayRole: {
+        const QString star = item.isFavorite ? QStringLiteral("★ ") : QString();
+        if (!item.type.isEmpty()) {
+            return QStringLiteral("%1[%2] %3").arg(star, item.type, item.title);
+        }
+        return QStringLiteral("%1%2").arg(star, item.title);
+    }
     case TitleRole:
         return item.title;
     case Qt::ToolTipRole:

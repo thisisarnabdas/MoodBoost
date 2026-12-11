@@ -336,6 +336,41 @@ void TestServicesAndStreaks::testArchiveResolvePlayableMediaFixtures() {
         QVERIFY(audioOnlyUrl.query(QUrl::FullyDecoded).contains(QStringLiteral("mediatype:audio")));
         const QUrl videoOnlyUrl = ArchiveService::buildSearchUrl(QStringLiteral("yoga"), 1, 24, QStringLiteral("movies"));
         QVERIFY(videoOnlyUrl.query(QUrl::FullyDecoded).contains(QStringLiteral("mediatype:movies")));
+        const QUrl textOnlyUrl = ArchiveService::buildSearchUrl(QStringLiteral("stoic quotes"), 1, 24, QStringLiteral("texts"));
+        QVERIFY(textOnlyUrl.query(QUrl::FullyDecoded).contains(QStringLiteral("mediatype:texts")));
+        const QUrl allMediaUrl = ArchiveService::buildSearchUrl(QStringLiteral("calm"), 1, 24);
+        QVERIFY(allMediaUrl.query(QUrl::FullyDecoded).contains(QStringLiteral("mediatype:(texts OR audio OR movies)")));
+
+        QVERIFY(!ArchiveService::queryForMood(QStringLiteral("anxious")).isEmpty());
+        QVERIFY(!ArchiveService::queryForMood(QStringLiteral("sad")).isEmpty());
+        QVERIFY(!ArchiveService::queryForMood(QStringLiteral("happy")).isEmpty());
+        QVERIFY(!ArchiveService::queryForMood(QString()).isEmpty());
+    }
+
+    // Readable text/book metadata resolution: picks public .txt / DjVuTXT and ignores private files
+    {
+        const QByteArray bookMeta = QByteArrayLiteral(R"({
+            "files": [
+                {"name": "private_notes.txt", "format": "Text", "private": "true"},
+                {"name": "meditations_djvu.txt", "format": "DjVuTXT"},
+                {"name": "meditations.pdf", "format": "Text PDF"}
+            ]
+        })");
+        ArchiveResolvedMedia textFile;
+        QString err;
+        QVERIFY2(ArchiveService::resolveReadableTextFromMetadata(
+                     QStringLiteral("meditations_aurelius"), bookMeta, textFile, &err),
+                 qPrintable(err));
+        QCOMPARE(textFile.fileName, QStringLiteral("meditations_djvu.txt"));
+        QVERIFY(textFile.downloadUrl.toString().endsWith(QStringLiteral("/download/meditations_aurelius/meditations_djvu.txt")));
+
+        const QByteArray privateBookMeta = QByteArrayLiteral(R"({
+            "files": [
+                {"name": "secret.txt", "format": "Text", "private": true}
+            ]
+        })");
+        QVERIFY(!ArchiveService::resolveReadableTextFromMetadata(
+            QStringLiteral("private_book"), privateBookMeta, textFile, &err));
     }
 
     // Metadata containing ONLY private files must be rejected

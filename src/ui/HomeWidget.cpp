@@ -28,6 +28,17 @@ void repolishWidget(QWidget* w)
     w->update();
 }
 
+QString suggestionBadgeForMediaType(const QString& mediaType)
+{
+    if (mediaType == QLatin1String("texts")) {
+        return QStringLiteral("[Book / Text]");
+    }
+    if (mediaType == QLatin1String("movies")) {
+        return QStringLiteral("[Video]");
+    }
+    return QStringLiteral("[Audio]");
+}
+
 QFrame* createQuickAccessCard(const QString& title,
                               const QString& subtitle,
                               const QString& buttonText,
@@ -67,6 +78,7 @@ HomeWidget::HomeWidget(MoodRepository* moodRepo,
                        AchievementRepository* achievementRepo,
                        AffirmationService* affirmationService,
                        StreakService* streakService,
+                       ArchiveService* archiveService,
                        AIService* aiService,
                        QWidget* parent)
     : QWidget(parent)
@@ -75,6 +87,7 @@ HomeWidget::HomeWidget(MoodRepository* moodRepo,
     , m_achievementRepo(achievementRepo)
     , m_affirmationService(affirmationService)
     , m_streakService(streakService)
+    , m_archiveService(archiveService)
     , m_aiService(aiService)
 {
     setObjectName(QStringLiteral("PageCanvas"));
@@ -317,6 +330,56 @@ HomeWidget::HomeWidget(MoodRepository* moodRepo,
     moodLayout->addLayout(saveRow);
     root->addWidget(moodCard);
 
+    // Automatic Mood-Based Internet Archive Suggestions Card
+    auto* suggCard = new QFrame(content);
+    suggCard->setProperty("card", true);
+    auto* suggLayout = new QVBoxLayout(suggCard);
+    suggLayout->setContentsMargins(20, 18, 20, 18);
+    suggLayout->setSpacing(10);
+
+    auto* suggHeader = new QHBoxLayout();
+    suggHeader->setSpacing(10);
+    auto* suggTitle = new QLabel(tr("Suggested for Your Mood (Internet Archive)"), suggCard);
+    suggTitle->setProperty("role", QStringLiteral("cardTitle"));
+    suggHeader->addWidget(suggTitle);
+
+    m_suggestionsMoodBadge = new QLabel(tr("General wellness"), suggCard);
+    m_suggestionsMoodBadge->setProperty("role", QStringLiteral("moodBadge"));
+    suggHeader->addWidget(m_suggestionsMoodBadge);
+    suggHeader->addStretch(1);
+
+    m_refreshSuggestionsBtn = new QPushButton(tr("Refresh"), suggCard);
+    m_refreshSuggestionsBtn->setCursor(Qt::PointingHandCursor);
+    m_refreshSuggestionsBtn->setAccessibleName(tr("Refresh mood-based suggestions from archive.org"));
+    suggHeader->addWidget(m_refreshSuggestionsBtn);
+
+    auto* browseLibBtn = new QPushButton(tr("Browse Library"), suggCard);
+    browseLibBtn->setCursor(Qt::PointingHandCursor);
+    browseLibBtn->setAccessibleName(tr("Open Internet Archive Wellness Library"));
+    suggHeader->addWidget(browseLibBtn);
+    suggLayout->addLayout(suggHeader);
+
+    m_suggestionsStatusLabel = new QLabel(
+        tr("Books, quotes, songs, motivational speeches, and calming videos tailored to your latest mood from archive.org."),
+        suggCard);
+    m_suggestionsStatusLabel->setProperty("role", QStringLiteral("muted"));
+    m_suggestionsStatusLabel->setWordWrap(true);
+    suggLayout->addWidget(m_suggestionsStatusLabel);
+
+    m_moodSuggestionsList = new QListWidget(suggCard);
+    m_moodSuggestionsList->setProperty("embedded", true);
+    m_moodSuggestionsList->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    m_moodSuggestionsList->setMinimumHeight(140);
+    m_moodSuggestionsList->setMaximumHeight(190);
+    m_moodSuggestionsList->setAccessibleName(tr("Automatic mood-based Internet Archive suggestions"));
+    suggLayout->addWidget(m_moodSuggestionsList);
+    root->addWidget(suggCard);
+
+    connect(m_refreshSuggestionsBtn, &QPushButton::clicked, this, &HomeWidget::onRefreshMoodSuggestions);
+    connect(browseLibBtn, &QPushButton::clicked, this, &HomeWidget::navigateToLibraryRequested);
+    connect(m_moodSuggestionsList, &QListWidget::itemClicked, this, &HomeWidget::onSuggestionItemActivated);
+    connect(m_moodSuggestionsList, &QListWidget::itemActivated, this, &HomeWidget::onSuggestionItemActivated);
+
     // 4 Quick Access Cards — equal 2x2 column stretches
     auto* quickGrid = new QGridLayout();
     quickGrid->setContentsMargins(0, 0, 0, 0);
@@ -333,8 +396,8 @@ HomeWidget::HomeWidget(MoodRepository* moodRepo,
                               [this]() { emit navigateToTasksRequested(); }),
         0, 0);
     quickGrid->addWidget(
-        createQuickAccessCard(tr("Calming Audio"),
-                              tr("Browse soothing audio, guided exercises, and meditations."),
+        createQuickAccessCard(tr("Calming Audio & Songs"),
+                              tr("Stream relaxing music, songs, and motivational talks from archive.org."),
                               tr("Listen Now"),
                               content,
                               [this]() { emit navigateToCalmingAudioRequested(); }),
@@ -370,6 +433,47 @@ HomeWidget::HomeWidget(MoodRepository* moodRepo,
                     m_refreshAffirmationBtn->setEnabled(true);
                 });
     }
+    if (m_archiveService) {
+        connect(m_archiveService, &ArchiveService::moodSuggestionsReady, this,
+                [this](const ArchiveSearchPage& page, const QString& moodKey) {
+                    m_suggestionsInFlight = false;
+                    m_hasLoadedSuggestions = true;
+                    m_lastSuggestedMood = moodKey;
+                    m_refreshSuggestionsBtn->setEnabled(true);
+                    m_suggestedItems = page.items;
+                    m_moodSuggestionsList->clear();
+
+                    for (int i = 0; i < m_suggestedItems.size(); ++i) {
+                        const auto& item = m_suggestedItems[i];
+                        const QString badge = suggestionBadgeForMediaType(item.mediaType);
+                        auto* li = new QListWidgetItem(QStringLiteral("%1  %2").arg(badge, item.title));
+                        li->setData(Qt::UserRole, i);
+                        if (!item.description.isEmpty()) {
+                            li->setToolTip(item.description);
+                        }
+                        m_moodSuggestionsList->addItem(li);
+                    }
+
+                    if (m_suggestedItems.isEmpty()) {
+                        m_suggestionsStatusLabel->setText(
+                            tr("No suggestions returned right now. Click Refresh or open the Wellness Library to search archive.org."));
+                    } else {
+                        m_suggestionsStatusLabel->setText(
+                            tr("Click any book, song, speech, or video below to read or play it directly in the Wellness Library."));
+                    }
+                });
+
+        connect(m_archiveService, &ArchiveService::moodSuggestionsFailed, this,
+                [this](const QString& errorMessage) {
+                    m_suggestionsInFlight = false;
+                    m_refreshSuggestionsBtn->setEnabled(true);
+                    m_moodSuggestionsList->clear();
+                    m_suggestedItems.clear();
+                    m_suggestionsStatusLabel->setText(
+                        tr("Offline — connect to the internet for live mood-based books, songs & media from archive.org (%1).")
+                            .arg(errorMessage));
+                });
+    }
     if (m_moodRepo) {
         connect(m_moodRepo, &MoodRepository::moodsChanged, this, &HomeWidget::refreshDashboard);
     }
@@ -379,7 +483,9 @@ HomeWidget::HomeWidget(MoodRepository* moodRepo,
     }
     if (m_settingsRepo) {
         connect(m_settingsRepo, &SettingsRepository::settingChanged, this, [this](const QString& key) {
-            if (key == QStringLiteral("display_name") || key == QStringLiteral("support_banner_dismissed_at")) {
+            if (key == QStringLiteral("display_name")
+                || key == QStringLiteral("support_banner_dismissed_at")
+                || key == QStringLiteral("online_content_enabled")) {
                 refreshDashboard();
             }
         });
@@ -425,7 +531,60 @@ void HomeWidget::refreshDashboard()
         }
     }
 
+    if (const auto def = findMoodDefinition(latestKey)) {
+        m_suggestionsMoodBadge->setText(tr("Based on: %1 %2").arg(def->emoji, def->label));
+    } else {
+        m_suggestionsMoodBadge->setText(tr("General wellness"));
+    }
+
     updateSupportBannerVisibility();
+    fetchMoodSuggestionsIfNeeded(latestKey, false);
+}
+
+void HomeWidget::fetchMoodSuggestionsIfNeeded(const QString& latestMoodKey, bool force)
+{
+    const bool online = m_settingsRepo && m_settingsRepo->onlineContentEnabled();
+    if (!online) {
+        m_suggestedItems.clear();
+        m_moodSuggestionsList->clear();
+        m_suggestionsStatusLabel->setText(
+            tr("Internet Archive suggestions are turned off in Settings. Enable Internet Archive in Profile & Settings for automatic mood-based picks."));
+        return;
+    }
+    if (!m_archiveService) {
+        return;
+    }
+    if (!force && (m_suggestionsInFlight || (m_hasLoadedSuggestions && m_lastSuggestedMood == latestMoodKey))) {
+        return;
+    }
+
+    m_suggestionsInFlight = true;
+    m_refreshSuggestionsBtn->setEnabled(false);
+    m_suggestionsStatusLabel->setText(tr("Loading books, songs, speeches & videos for your mood from archive.org…"));
+    m_archiveService->fetchMoodSuggestions(latestMoodKey, 8);
+}
+
+void HomeWidget::onRefreshMoodSuggestions()
+{
+    QString latestKey;
+    if (m_moodRepo) {
+        if (auto latest = m_moodRepo->latest()) {
+            latestKey = latest->moodKey;
+        }
+    }
+    fetchMoodSuggestionsIfNeeded(latestKey, true);
+}
+
+void HomeWidget::onSuggestionItemActivated(QListWidgetItem* listItem)
+{
+    if (!listItem) {
+        return;
+    }
+    const int idx = listItem->data(Qt::UserRole).toInt();
+    if (idx < 0 || idx >= m_suggestedItems.size()) {
+        return;
+    }
+    emit openArchiveItemRequested(m_suggestedItems.at(idx));
 }
 
 void HomeWidget::updateSupportBannerVisibility()
@@ -481,6 +640,8 @@ void HomeWidget::onQuickLogSubmitted()
         repolishWidget(badge);
     }
 
+    // Force-refresh suggestions immediately for the newly logged mood
+    m_hasLoadedSuggestions = false;
     refreshDashboard();
 }
 
@@ -526,6 +687,12 @@ void HomeWidget::clearForLock()
     m_recentMilestonesList->clear();
     m_quickNoteEdit->clear();
     m_supportBanner->hide();
+    m_moodSuggestionsList->clear();
+    m_suggestedItems.clear();
+    m_lastSuggestedMood.clear();
+    m_hasLoadedSuggestions = false;
+    m_suggestionsInFlight = false;
+    m_refreshSuggestionsBtn->setEnabled(true);
 
     if (auto* checked = m_moodGroup->checkedButton()) {
         m_moodGroup->setExclusive(false);

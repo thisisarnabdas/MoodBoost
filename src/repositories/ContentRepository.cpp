@@ -40,41 +40,6 @@ ContentRepository::ContentRepository(Database& db, QObject* parent)
     : QObject(parent)
     , m_db(db) {}
 
-QVector<LocalLibraryItem> ContentRepository::loadLocalCuratedLibrary() {
-    QFile file(QStringLiteral(":/content/library.json"));
-    if (!file.open(QIODevice::ReadOnly)) {
-        return {};
-    }
-
-    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
-    if (!doc.isArray()) {
-        return {};
-    }
-
-    const QJsonArray arr = doc.array();
-    QVector<LocalLibraryItem> items;
-    items.reserve(arr.size());
-
-    for (const QJsonValue& val : arr) {
-        if (!val.isObject()) {
-            continue;
-        }
-        const QJsonObject obj = val.toObject();
-        LocalLibraryItem item;
-        item.id = obj.value(QStringLiteral("id")).toString();
-        item.title = obj.value(QStringLiteral("title")).toString();
-        item.summary = obj.value(QStringLiteral("summary")).toString();
-        item.category = obj.value(QStringLiteral("category")).toString();
-        item.type = obj.value(QStringLiteral("type")).toString();
-        item.readingTimeMin = obj.value(QStringLiteral("reading_time_min")).toInt(3);
-        item.filePath = obj.value(QStringLiteral("file")).toString();
-        if (!item.id.isEmpty()) {
-            items.append(item);
-        }
-    }
-    return items;
-}
-
 bool ContentRepository::upsertCachedContent(CachedContentItem item) {
     if (!m_db.isOpen() || item.identifier.trimmed().isEmpty()) {
         return false;

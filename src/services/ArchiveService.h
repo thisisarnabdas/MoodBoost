@@ -37,50 +37,69 @@ public:
     explicit ArchiveService(QObject* parent = nullptr);
     ~ArchiveService() override;
 
-    /// Strips Lucene special characters (`+ - && || ! ( ) { } [ ] ^ " ~ * ? : \ /`) per §4.6.
+    /// Strips Lucene special characters (`+ - && || ! ( ) { } [ ] ^ " ~ * ? : \ /`).
     static QString sanitizeLuceneTerms(const QString& rawInput);
 
-    /// Fixed safe query terms for each wellness category chip (§4.6).
+    /// Curated safe query terms for each Internet Archive wellness category.
     static QString fixedQueryForCategory(const QString& category);
 
-    /// Builds the `https://archive.org/advancedsearch.php` URL with optional mediaTypeFilter ("audio" / "movies") & license filter (§4.6).
+    /// Mood-tailored Internet Archive query (books, quotes, motivational speeches, music/songs, calming media).
+    static QString queryForMood(const QString& moodKey);
+
+    /// Builds `https://archive.org/advancedsearch.php` URL supporting `texts`, `audio`, `movies`, or all three.
     static QUrl buildSearchUrl(const QString& sanitizedTerms,
                                int page = 1,
                                int rows = 24,
                                const QString& mediaTypeFilter = QString());
 
-    /// Parses `advancedsearch.php?output=json` payload (exposed static for Qt Test fixtures §7).
+    /// Parses `advancedsearch.php?output=json` payload (exposed static for Qt Test fixtures).
     static bool parseSearchResponse(const QByteArray& jsonBytes, ArchiveSearchPage& outPage, QString* errorOut = nullptr);
 
-    /// Parses `/metadata/{identifier}` JSON and selects best non-private playable file & percent-encoded `/download/` URL (§4.6, §7).
+    /// Parses `/metadata/{identifier}` JSON and selects best non-private playable audio/video file.
     static bool resolvePlayableMediaFromMetadata(const QString& identifier,
                                                  const QString& preferredMediaType,
                                                  const QByteArray& metadataJson,
                                                  ArchiveResolvedMedia& outMedia,
                                                  QString* errorOut = nullptr);
 
+    /// Parses `/metadata/{identifier}` JSON and selects best non-private readable text/book file (`.txt`, `DjVuTXT`).
+    static bool resolveReadableTextFromMetadata(const QString& identifier,
+                                                const QByteArray& metadataJson,
+                                                ArchiveResolvedMedia& outTextFile,
+                                                QString* errorOut = nullptr);
+
     static QUrl buildThumbnailUrl(const QString& identifier);
 
-    /// Executes an asynchronous search (only called on explicit user action §4.6).
+    /// Executes an asynchronous Library search across Internet Archive (`texts`, `audio`, `movies`).
     void search(const QString& userOrCategoryTerms,
                 const QString& categoryTag,
                 int page = 1,
                 const QString& mediaTypeFilter = QString());
 
-    /// Resolves playable `/download/{id}/{file}` URL via `/metadata/{id}`.
+    /// Fetches automatic mood-based suggestions (books, quotes, songs, speeches, videos) for HomeWidget.
+    void fetchMoodSuggestions(const QString& moodKey, int rows = 8);
+
+    /// Resolves playable `/download/{id}/{file}` URL via `/metadata/{id}` for audio/video items.
     void resolveMediaUrl(const QString& identifier, const QString& mediaType);
 
-    /// Downloads thumbnail into `QPixmapCache` only (never written to disk §2.8, §4.6).
+    /// Fetches readable text excerpt via `/metadata/{id}` -> `/download/{id}/{file}` for `texts` (books/quotes) items.
+    void fetchReadableText(const QString& identifier);
+
+    /// Downloads thumbnail into `QPixmapCache` only (never written to disk).
     void requestThumbnail(const QString& identifier);
 
-    /// Aborts all active and queued network requests immediately (called during vault lock §2.6).
+    /// Aborts all active and queued network requests immediately (called during vault lock).
     void abortAll();
 
 signals:
     void searchFinished(const moodboost::ArchiveSearchPage& page, const QString& categoryTag);
     void searchFailed(const QString& errorMessage);
+    void moodSuggestionsReady(const moodboost::ArchiveSearchPage& page, const QString& moodKey);
+    void moodSuggestionsFailed(const QString& errorMessage);
     void mediaResolved(const moodboost::ArchiveResolvedMedia& resolved);
     void mediaResolveFailed(const QString& identifier, const QString& errorMessage);
+    void textContentReady(const QString& identifier, const QString& excerptText, const QUrl& sourceUrl);
+    void textContentFailed(const QString& identifier, const QString& errorMessage);
     void thumbnailReady(const QString& identifier);
 
 private:

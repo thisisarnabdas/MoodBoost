@@ -763,7 +763,7 @@ void MainWindow::buildMainContainer()
 
     m_homeWidget = new HomeWidget(
         m_moodRepo.get(), m_settingsRepo.get(), m_achievementRepo.get(),
-        m_affirmationService, m_streakService, m_aiService, m_viewStack);
+        m_affirmationService, m_streakService, m_archiveService, m_aiService, m_viewStack);
     m_journalWidget = new MoodJournalWidget(
         m_moodRepo.get(), m_settingsRepo.get(), m_aiService, m_viewStack);
     m_analyticsWidget = new AnalyticsWidget(
@@ -827,6 +827,13 @@ void MainWindow::buildMainContainer()
     connect(m_homeWidget, &HomeWidget::navigateToCalmingAudioRequested, this, [this]() {
         m_navSidebar->setCurrentRow(kLibraryIndex);
         m_libraryWidget->filterToAudio();
+    });
+    connect(m_homeWidget, &HomeWidget::navigateToLibraryRequested, this, [this]() {
+        m_navSidebar->setCurrentRow(kLibraryIndex);
+    });
+    connect(m_homeWidget, &HomeWidget::openArchiveItemRequested, this, [this](const CachedContentItem& item) {
+        m_navSidebar->setCurrentRow(kLibraryIndex);
+        m_libraryWidget->openArchiveItem(item);
     });
     connect(m_homeWidget, &HomeWidget::navigateToGamesRequested, this, [this]() {
         m_navSidebar->setCurrentRow(kGamesIndex);

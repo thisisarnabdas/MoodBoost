@@ -18,9 +18,6 @@ class ContentRepository : public QObject {
 public:
     explicit ContentRepository(Database& db, QObject* parent = nullptr);
 
-    /// Loads read-only curated offline items from `:/content/library.json`.
-    static QVector<LocalLibraryItem> loadLocalCuratedLibrary();
-
     /// Upserts an Internet Archive metadata record; sets `expires_at` = +30 days when `!isFavorite`, NULL when `isFavorite` (§4.6).
     bool upsertCachedContent(CachedContentItem item);
     bool setFavorite(const QString& identifier, bool favorite);

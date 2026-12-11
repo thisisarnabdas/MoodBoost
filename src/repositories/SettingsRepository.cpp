@@ -145,7 +145,7 @@ void SettingsRepository::setLockOnMinimize(bool enabled) {
 }
 
 bool SettingsRepository::onlineContentEnabled() const {
-    return getBool(QStringLiteral("online_content_enabled"), false);
+    return getBool(QStringLiteral("online_content_enabled"), true);
 }
 
 void SettingsRepository::setOnlineContentEnabled(bool enabled) {

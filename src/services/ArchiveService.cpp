@@ -110,6 +110,18 @@ bool isPrivateFile(const QJsonObject& fileObj) {
     return false;
 }
 
+QUrl buildArchiveDownloadUrl(const QString& identifier, const QString& fileName) {
+    QStringList segments = fileName.split(QLatin1Char('/'), Qt::KeepEmptyParts);
+    for (QString& seg : segments) {
+        seg = QString::fromUtf8(QUrl::toPercentEncoding(seg));
+    }
+    const QString encodedFileName = segments.join(QLatin1Char('/'));
+    const QString encodedId = QString::fromUtf8(QUrl::toPercentEncoding(identifier));
+    const QString urlString = QStringLiteral("https://archive.org/download/%1/%2")
+                                  .arg(encodedId, encodedFileName);
+    return QUrl::fromEncoded(urlString.toUtf8());
+}
+
 } // namespace
 
 ArchiveService::ArchiveService(QObject* parent)
@@ -133,25 +145,47 @@ QString ArchiveService::sanitizeLuceneTerms(const QString& rawInput) {
 QString ArchiveService::fixedQueryForCategory(const QString& category) {
     const QString normalized = category.trimmed().toLower();
     if (normalized == QLatin1String("stress relief")) {
-        return QStringLiteral("relaxation OR calm OR stress relief");
+        return QStringLiteral("relaxation OR calm music OR stress relief OR ambient");
     }
     if (normalized == QLatin1String("anxiety")) {
-        return QStringLiteral("anxiety OR breathing OR calming meditation");
+        return QStringLiteral("anxiety OR breathing OR calming meditation OR peace");
     }
     if (normalized == QLatin1String("motivation")) {
-        return QStringLiteral("motivation OR inspiration OR positive mindset");
+        return QStringLiteral("motivational speech OR inspiration OR self improvement OR courage");
     }
     if (normalized == QLatin1String("mindfulness")) {
-        return QStringLiteral("mindfulness OR meditation OR awareness");
+        return QStringLiteral("mindfulness OR meditation OR stoicism OR inner peace");
     }
-    return QStringLiteral("mindfulness OR meditation OR relaxation");
+    if (normalized == QLatin1String("quotes & wisdom")) {
+        return QStringLiteral("inspirational quotes OR wisdom OR proverbs OR philosophy");
+    }
+    return QStringLiteral("mindfulness OR meditation OR relaxation OR motivational speech OR inspirational quotes");
+}
+
+QString ArchiveService::queryForMood(const QString& moodKey) {
+    const QString key = moodKey.trimmed().toLower();
+    if (key == QLatin1String("anxious") || key == QLatin1String("stressed")) {
+        return QStringLiteral("calming music OR guided meditation OR breathing OR relaxation OR stoic philosophy");
+    }
+    if (key == QLatin1String("sad") || key == QLatin1String("lonely")) {
+        return QStringLiteral("uplifting music OR motivational speech OR hope quotes OR self compassion OR encouraging books");
+    }
+    if (key == QLatin1String("angry")) {
+        return QStringLiteral("peaceful ambient music OR mindfulness OR patience OR calming nature sounds");
+    }
+    if (key == QLatin1String("tired") || key == QLatin1String("bored")) {
+        return QStringLiteral("relaxing songs OR inspiring audiobook OR short stories OR motivational talk");
+    }
+    if (key == QLatin1String("happy") || key == QLatin1String("excited") || key == QLatin1String("grateful")) {
+        return QStringLiteral("uplifting songs OR gratitude quotes OR inspiring speeches OR joy poetry");
+    }
+    return QStringLiteral("mindfulness OR calming music OR motivational speech OR inspirational quotes OR wellness books");
 }
 
 QUrl ArchiveService::buildSearchUrl(const QString& sanitizedTerms,
                                     int page,
                                     int rows,
                                     const QString& mediaTypeFilter) {
-    // Allow intentional OR operators from category presets while stripping dangerous Lucene syntax from raw input
     QString raw = sanitizedTerms.trimmed();
     QString termClause;
     if (raw.contains(QStringLiteral(" OR "))) {
@@ -176,16 +210,18 @@ QUrl ArchiveService::buildSearchUrl(const QString& sanitizedTerms,
 
     const QString mtLower = mediaTypeFilter.trimmed().toLower();
     QString mediaClause;
-    if (mtLower == QLatin1String("audio")) {
+    if (mtLower == QLatin1String("audio") || mtLower == QLatin1String("songs") || mtLower == QLatin1String("speeches")) {
         mediaClause = QStringLiteral("mediatype:audio");
     } else if (mtLower == QLatin1String("movies") || mtLower == QLatin1String("video")) {
         mediaClause = QStringLiteral("mediatype:movies");
+    } else if (mtLower == QLatin1String("texts") || mtLower == QLatin1String("books") || mtLower == QLatin1String("quotes")) {
+        mediaClause = QStringLiteral("mediatype:texts");
     } else {
-        mediaClause = QStringLiteral("mediatype:(audio OR movies)");
+        mediaClause = QStringLiteral("mediatype:(texts OR audio OR movies)");
     }
 
     const QString queryExpr =
-        QStringLiteral("(title:(%1)^3 OR subject:(%1)^2 OR (%1)) AND %2 AND "
+        QStringLiteral("(title:(%1)^3 OR subject:(%1)^2) AND %2 AND -collection:inlibrary AND "
                        "(collection:(%3) OR licenseurl:*creativecommons* OR licenseurl:*publicdomain*)")
             .arg(termClause, mediaClause, QStringLiteral(MOODBOOST_IA_COLLECTION));
 
@@ -198,6 +234,7 @@ QUrl ArchiveService::buildSearchUrl(const QString& sanitizedTerms,
     query.addQueryItem(QStringLiteral("fl[]"), QStringLiteral("mediatype"));
     query.addQueryItem(QStringLiteral("fl[]"), QStringLiteral("runtime"));
     query.addQueryItem(QStringLiteral("fl[]"), QStringLiteral("licenseurl"));
+    query.addQueryItem(QStringLiteral("sort[]"), QStringLiteral("downloads desc"));
     query.addQueryItem(QStringLiteral("rows"), QString::number(qMax(1, rows)));
     query.addQueryItem(QStringLiteral("page"), QString::number(qMax(1, page)));
     query.addQueryItem(QStringLiteral("output"), QStringLiteral("json"));
@@ -349,7 +386,6 @@ bool ArchiveService::resolvePlayableMediaFromMetadata(const QString& identifier,
         }
     }
 
-    // Secondary fallback: match common playable audio/video file extensions
     if (!chosen) {
         static const QStringList audioExts = {
             QStringLiteral(".mp3"), QStringLiteral(".ogg"), QStringLiteral(".opus"),
@@ -381,20 +417,96 @@ bool ArchiveService::resolvePlayableMediaFromMetadata(const QString& identifier,
         return false;
     }
 
-    QStringList segments = chosen->name.split(QLatin1Char('/'), Qt::KeepEmptyParts);
-    for (QString& seg : segments) {
-        seg = QString::fromUtf8(QUrl::toPercentEncoding(seg));
-    }
-    const QString encodedFileName = segments.join(QLatin1Char('/'));
-    const QString encodedId = QString::fromUtf8(QUrl::toPercentEncoding(identifier));
-    const QString urlString = QStringLiteral("https://archive.org/download/%1/%2")
-                                  .arg(encodedId, encodedFileName);
-
     outMedia = ArchiveResolvedMedia{};
     outMedia.identifier = identifier;
     outMedia.fileName = chosen->name;
     outMedia.format = chosen->format;
-    outMedia.downloadUrl = QUrl::fromEncoded(urlString.toUtf8());
+    outMedia.downloadUrl = buildArchiveDownloadUrl(identifier, chosen->name);
+    return true;
+}
+
+bool ArchiveService::resolveReadableTextFromMetadata(const QString& identifier,
+                                                     const QByteArray& metadataJson,
+                                                     ArchiveResolvedMedia& outTextFile,
+                                                     QString* errorOut) {
+    if (identifier.trimmed().isEmpty()) {
+        if (errorOut) {
+            *errorOut = QStringLiteral("Missing Archive identifier.");
+        }
+        return false;
+    }
+
+    QJsonParseError parseError{};
+    const QJsonDocument doc = QJsonDocument::fromJson(metadataJson, &parseError);
+    if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
+        if (errorOut) {
+            *errorOut = QStringLiteral("Invalid metadata JSON response: %1").arg(parseError.errorString());
+        }
+        return false;
+    }
+
+    const QJsonArray files = doc.object().value(QStringLiteral("files")).toArray();
+    struct Candidate {
+        QString name;
+        QString format;
+    };
+    QVector<Candidate> candidates;
+    for (const QJsonValue& fileVal : files) {
+        if (!fileVal.isObject()) {
+            continue;
+        }
+        const QJsonObject obj = fileVal.toObject();
+        if (isPrivateFile(obj)) {
+            continue;
+        }
+        const QString name = obj.value(QStringLiteral("name")).toString();
+        const QString fmt = obj.value(QStringLiteral("format")).toString().trimmed();
+        if (!name.trimmed().isEmpty()) {
+            candidates.append({name, fmt});
+        }
+    }
+
+    static const QStringList preferredTextFormats = {
+        QStringLiteral("Text"),
+        QStringLiteral("Plain Text"),
+        QStringLiteral("DjVuTXT")
+    };
+
+    const Candidate* chosen = nullptr;
+    for (const QString& targetFmt : preferredTextFormats) {
+        for (const Candidate& c : candidates) {
+            if (c.format.compare(targetFmt, Qt::CaseInsensitive) == 0) {
+                chosen = &c;
+                break;
+            }
+        }
+        if (chosen) {
+            break;
+        }
+    }
+
+    if (!chosen) {
+        for (const Candidate& c : candidates) {
+            if (c.name.endsWith(QStringLiteral(".txt"), Qt::CaseInsensitive)
+                || c.name.endsWith(QStringLiteral(".md"), Qt::CaseInsensitive)) {
+                chosen = &c;
+                break;
+            }
+        }
+    }
+
+    if (!chosen) {
+        if (errorOut) {
+            *errorOut = QStringLiteral("No plain-text book excerpt found for '%1'.").arg(identifier);
+        }
+        return false;
+    }
+
+    outTextFile = ArchiveResolvedMedia{};
+    outTextFile.identifier = identifier;
+    outTextFile.fileName = chosen->name;
+    outTextFile.format = chosen->format;
+    outTextFile.downloadUrl = buildArchiveDownloadUrl(identifier, chosen->name);
     return true;
 }
 
@@ -437,6 +549,25 @@ void ArchiveService::search(const QString& userOrCategoryTerms,
     });
 }
 
+void ArchiveService::fetchMoodSuggestions(const QString& moodKey, int rows) {
+    const QString terms = queryForMood(moodKey);
+    const QUrl url = buildSearchUrl(terms, 1, qBound(4, rows, 16), QString());
+    enqueueGet(url, [this, moodKey](QNetworkReply* reply) {
+        if (reply->error() != QNetworkReply::NoError) {
+            emit moodSuggestionsFailed(reply->errorString());
+            return;
+        }
+
+        ArchiveSearchPage pageResult;
+        QString err;
+        if (!parseSearchResponse(reply->readAll(), pageResult, &err)) {
+            emit moodSuggestionsFailed(err);
+            return;
+        }
+        emit moodSuggestionsReady(pageResult, moodKey);
+    });
+}
+
 void ArchiveService::resolveMediaUrl(const QString& identifier, const QString& mediaType) {
     const QString encodedId = QString::fromUtf8(QUrl::toPercentEncoding(identifier));
     const QUrl metadataUrl =
@@ -455,6 +586,40 @@ void ArchiveService::resolveMediaUrl(const QString& identifier, const QString& m
             return;
         }
         emit mediaResolved(resolved);
+    });
+}
+
+void ArchiveService::fetchReadableText(const QString& identifier) {
+    const QString encodedId = QString::fromUtf8(QUrl::toPercentEncoding(identifier));
+    const QUrl metadataUrl =
+        QUrl::fromEncoded(QStringLiteral("https://archive.org/metadata/%1").arg(encodedId).toUtf8());
+
+    enqueueGet(metadataUrl, [this, identifier](QNetworkReply* reply) {
+        if (reply->error() != QNetworkReply::NoError) {
+            emit textContentFailed(identifier, reply->errorString());
+            return;
+        }
+
+        ArchiveResolvedMedia textFile;
+        QString err;
+        if (!resolveReadableTextFromMetadata(identifier, reply->readAll(), textFile, &err)) {
+            emit textContentFailed(identifier, err);
+            return;
+        }
+
+        // Download the text file and display a crisp readable excerpt (up to 28 KB)
+        enqueueGet(textFile.downloadUrl, [this, identifier, dlUrl = textFile.downloadUrl](QNetworkReply* textReply) {
+            if (textReply->error() != QNetworkReply::NoError) {
+                emit textContentFailed(identifier, textReply->errorString());
+                return;
+            }
+            QByteArray raw = textReply->read(28672);
+            QString excerpt = QString::fromUtf8(raw).trimmed();
+            if (excerpt.size() >= 28000) {
+                excerpt.append(QStringLiteral("\n\n… (excerpt truncated — click 'Read full item on archive.org' above to continue reading)"));
+            }
+            emit textContentReady(identifier, excerpt, dlUrl);
+        });
     });
 }
 

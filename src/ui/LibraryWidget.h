@@ -34,21 +34,30 @@ public:
 
     void refreshLibrary();
     void filterToAudio();
+    void openArchiveItem(const CachedContentItem& item);
     void clearForLock();
 
 private slots:
     void onCategoryOrTypeChanged();
     void onSearchSubmitted();
-    void onFindMoreOnlineClicked();
+    void onNextPageClicked();
     void onEnableOnlineContentClicked();
     void onSuggestSearchesClicked();
     void onItemActivated(const QModelIndex& index);
     void onToggleFavoriteSelected();
 
 private:
+    QString currentCategoryFilter() const;
+    QString currentFormatFilter() const;
     QString currentMediaTypeFilter() const;
-    void openLocalArticle(const UnifiedContentItem& item);
+    QString effectiveSearchTerms(const QString& userQuery,
+                                 const QString& category,
+                                 const QString& formatFilter) const;
+    void runOnlineSearch(int page);
+    void refreshFavoritesList();
+    void loadOfflineCachedFallback(const QString& reasonBanner);
     void openOnlineItem(const UnifiedContentItem& item);
+    void renderItemHeaderHtml(const UnifiedContentItem& item, const QString& bodyHtml);
     void clearSuggestionChips();
 
     ContentRepository* m_contentRepo = nullptr;
@@ -57,16 +66,15 @@ private:
     ArchiveService* m_archiveService = nullptr;
     AIService* m_aiService = nullptr;
 
-    QVector<LocalLibraryItem> m_localItems;
     ContentResultsModel* m_resultsModel = nullptr;
-    ContentResultsModel* m_recommendedModel = nullptr;
+    ContentResultsModel* m_favoritesModel = nullptr;
 
     QFrame* m_disclosureBanner = nullptr;
     QFrame* m_enableOnlineBanner = nullptr;
     QLabel* m_statusBannerLabel = nullptr;
     QLineEdit* m_searchEdit = nullptr;
     QPushButton* m_searchBtn = nullptr;
-    QPushButton* m_findOnlineBtn = nullptr;
+    QPushButton* m_nextPageBtn = nullptr;
     QPushButton* m_suggestAiBtn = nullptr;
     QWidget* m_suggestionChipsRow = nullptr;
     QHBoxLayout* m_suggestionChipsLayout = nullptr;
@@ -74,7 +82,7 @@ private:
     QButtonGroup* m_categoryGroup = nullptr;
     QButtonGroup* m_typeGroup = nullptr;
 
-    QListView* m_recommendedView = nullptr;
+    QListView* m_favoritesView = nullptr;
     QListView* m_resultsView = nullptr;
     QPushButton* m_favoriteBtn = nullptr;
     QTextBrowser* m_articleViewer = nullptr;
@@ -82,11 +90,15 @@ private:
 
     quint64 m_pendingSuggestReqId = 0;
     int m_onlinePage = 1;
+    bool m_hasLoadedInitialSearch = false;
     QString m_lastOnlineTerms;
     QString m_lastOnlineCategory;
     QString m_lastOnlineMediaFilter;
     QString m_pendingPlayIdentifier;
     QString m_pendingPlayTitle;
+    QString m_pendingTextIdentifier;
+    UnifiedContentItem m_activeItem;
+    bool m_hasActiveItem = false;
 };
 
 } // namespace moodboost

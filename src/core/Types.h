@@ -145,25 +145,15 @@ struct CachedContentItem {
     std::optional<qint64> expiresAt;
 };
 
-struct LocalLibraryItem {
-    QString id;
-    QString title;
-    QString summary;
-    QString category; // Stress Relief, Anxiety, Motivation, Mindfulness
-    QString type;     // Articles, Exercises, Meditations
-    int readingTimeMin = 3;
-    QString filePath; // qrc path
-};
-
 struct UnifiedContentItem {
-    bool isOnline = false;
+    bool isOnline = true;
     bool isSavedOfflineStub = false;
     QString idOrIdentifier;
     QString title;
     QString summaryOrDescription;
     QString category;
-    QString type;      // Articles, Exercises, Meditations, Video, Audio
-    QString mediaType; // "", "movies", "audio"
+    QString type;      // "Book / Text", "Audio", "Video"
+    QString mediaType; // "texts", "audio", "movies"
     QString resourceOrMediaUrl;
     QString licenseUrl;
     int durationOrReadingSec = 0;
