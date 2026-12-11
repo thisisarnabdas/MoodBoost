@@ -1,0 +1,30 @@
+{
+  "profiles": [
+    {
+      "id": "standard",
+      "name": "Standard — SmolLM3-3B (Q4_K_M)",
+      "repo": "ggml-org/SmolLM3-3B-GGUF",
+      "filename": "SmolLM3-Q4_K_M.gguf",
+      "url": "https://huggingface.co/ggml-org/SmolLM3-3B-GGUF/resolve/main/SmolLM3-Q4_K_M.gguf",
+      "size_bytes": 1915305312,
+      "ram_mb_approx": 5120,
+      "sha256": "8334b850b7bd46238c16b0c550df2138f0889bf433809008cc17a8b05761863e",
+      "license": "Apache-2.0",
+      "use_no_think": true,
+      "description": "Best quality for everyday companion chat, affirmations, and reflections."
+    },
+    {
+      "id": "lite",
+      "name": "Lite — SmolLM2-1.7B-Instruct (Q4_K_M)",
+      "repo": "HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF",
+      "filename": "smollm2-1.7b-instruct-q4_k_m.gguf",
+      "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF/resolve/main/smollm2-1.7b-instruct-q4_k_m.gguf",
+      "size_bytes": 1055609536,
+      "ram_mb_approx": 3072,
+      "sha256": "decd2598bc2c8ed08c19adc3c8fdd461ee19ed5708679d1c54ef54a5a30d4f33",
+      "license": "Apache-2.0",
+      "use_no_think": false,
+      "description": "Lighter footprint for older or low-RAM computers."
+    }
+  ]
+}

@@ -1,0 +1,216 @@
+{
+  "fallback_url": "https://findahelpline.com/",
+  "fallback_label": "Find A Helpline — Global Crisis Directory",
+  "countries": [
+    {
+      "code": "US",
+      "name": "United States",
+      "emergency": "911",
+      "services": [
+        {
+          "name": "988 Suicide & Crisis Lifeline",
+          "phone": "988",
+          "sms": "Text 988",
+          "hours": "24/7",
+          "url": "https://988lifeline.org/"
+        },
+        {
+          "name": "Crisis Text Line",
+          "phone": "",
+          "sms": "Text HOME to 741741",
+          "hours": "24/7",
+          "url": "https://www.crisistextline.org/"
+        }
+      ]
+    },
+    {
+      "code": "CA",
+      "name": "Canada",
+      "emergency": "911",
+      "services": [
+        {
+          "name": "Talk Suicide Canada",
+          "phone": "1-833-456-4566",
+          "sms": "Text 45645",
+          "hours": "24/7",
+          "url": "https://talksuicide.ca/"
+        },
+        {
+          "name": "Kids Help Phone",
+          "phone": "1-800-668-6868",
+          "sms": "Text CONNECT to 686868",
+          "hours": "24/7",
+          "url": "https://kidshelpphone.ca/"
+        }
+      ]
+    },
+    {
+      "code": "GB",
+      "name": "United Kingdom",
+      "emergency": "999",
+      "services": [
+        {
+          "name": "Samaritans",
+          "phone": "116 123",
+          "sms": "",
+          "hours": "24/7",
+          "url": "https://www.samaritans.org/"
+        },
+        {
+          "name": "SHOUT Crisis Text Line",
+          "phone": "",
+          "sms": "Text SHOUT to 85258",
+          "hours": "24/7",
+          "url": "https://giveusashout.org/"
+        }
+      ]
+    },
+    {
+      "code": "AU",
+      "name": "Australia",
+      "emergency": "000",
+      "services": [
+        {
+          "name": "Lifeline Australia",
+          "phone": "13 11 14",
+          "sms": "Text 0477 13 11 14",
+          "hours": "24/7",
+          "url": "https://www.lifeline.org.au/"
+        },
+        {
+          "name": "Beyond Blue",
+          "phone": "1300 22 4636",
+          "sms": "",
+          "hours": "24/7",
+          "url": "https://www.beyondblue.org.au/"
+        }
+      ]
+    },
+    {
+      "code": "NZ",
+      "name": "New Zealand",
+      "emergency": "111",
+      "services": [
+        {
+          "name": "Need to Talk? (1737)",
+          "phone": "1737",
+          "sms": "Text 1737",
+          "hours": "24/7",
+          "url": "https://1737.org.nz/"
+        },
+        {
+          "name": "Lifeline Aotearoa",
+          "phone": "0800 543 354",
+          "sms": "Text HELP to 4357",
+          "hours": "24/7",
+          "url": "https://www.lifeline.org.nz/"
+        }
+      ]
+    },
+    {
+      "code": "IN",
+      "name": "India",
+      "emergency": "112",
+      "services": [
+        {
+          "name": "Vandrevala Foundation",
+          "phone": "+91 9999 666 555",
+          "sms": "",
+          "hours": "24/7",
+          "url": "https://www.vandrevalafoundation.com/"
+        },
+        {
+          "name": "AASRA",
+          "phone": "+91 9820 466 726",
+          "sms": "",
+          "hours": "24/7",
+          "url": "http://www.aasra.info/"
+        }
+      ]
+    },
+    {
+      "code": "BD",
+      "name": "Bangladesh",
+      "emergency": "999",
+      "services": [
+        {
+          "name": "Kaan Pete Roi",
+          "phone": "+880 1779 554391",
+          "sms": "",
+          "hours": "Daily 12pm-12am",
+          "url": "http://www.kaanpeteroi.org/"
+        }
+      ]
+    },
+    {
+      "code": "DE",
+      "name": "Germany",
+      "emergency": "112",
+      "services": [
+        {
+          "name": "Telefonseelsorge",
+          "phone": "0800 111 0 111",
+          "sms": "",
+          "hours": "24/7",
+          "url": "https://telefonseelsorge.de/"
+        }
+      ]
+    },
+    {
+      "code": "FR",
+      "name": "France",
+      "emergency": "112",
+      "services": [
+        {
+          "name": "SOS Amitié",
+          "phone": "09 72 39 40 50",
+          "sms": "",
+          "hours": "24/7",
+          "url": "https://www.sos-amitie.com/"
+        }
+      ]
+    },
+    {
+      "code": "ES",
+      "name": "Spain",
+      "emergency": "112",
+      "services": [
+        {
+          "name": "Teléfono de la Esperanza",
+          "phone": "+34 717 003 717",
+          "sms": "",
+          "hours": "24/7",
+          "url": "https://www.telefonodelaesperanza.org/"
+        }
+      ]
+    },
+    {
+      "code": "JP",
+      "name": "Japan",
+      "emergency": "119",
+      "services": [
+        {
+          "name": "TELL Lifeline",
+          "phone": "0800-300-8355",
+          "sms": "Chat available online",
+          "hours": "Daily 9am-10:30pm",
+          "url": "https://telljp.com/"
+        }
+      ]
+    },
+    {
+      "code": "INTL",
+      "name": "International",
+      "emergency": "112",
+      "services": [
+        {
+          "name": "Find A Helpline Directory",
+          "phone": "",
+          "sms": "",
+          "hours": "24/7",
+          "url": "https://findahelpline.com/"
+        }
+      ]
+    }
+  ]
+}

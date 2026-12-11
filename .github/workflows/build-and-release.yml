@@ -1,0 +1,296 @@
+name: Build & Package (Windows Setup + Linux AppImage)
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  APP_VERSION: "2.0.0"
+
+jobs:
+  build-windows:
+    name: Windows x64 Setup (.exe)
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSYS2 UCRT64 toolchain & dependencies
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-qt6-base
+            mingw-w64-ucrt-x86_64-qt6-multimedia
+            mingw-w64-ucrt-x86_64-qt6-multimedia-ffmpeg
+            mingw-w64-ucrt-x86_64-qt6-translations
+            mingw-w64-ucrt-x86_64-qt6-tools
+            mingw-w64-ucrt-x86_64-sqlcipher
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-botan
+            mingw-w64-ucrt-x86_64-llama.cpp
+            mingw-w64-ucrt-x86_64-nsis
+            mingw-w64-ucrt-x86_64-python
+
+      - name: Configure & Build (Release)
+        run: |
+          $env:PATH = "C:\msys64\ucrt64\bin;C:\msys64\usr\bin;$env:PATH"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel
+
+      - name: Run Qt Test Suites
+        run: |
+          $env:PATH = "C:\msys64\ucrt64\bin;C:\msys64\usr\bin;$env:PATH"
+          $env:QT_QPA_PLATFORM = "offscreen"
+          ctest --test-dir build --output-on-failure -V
+
+      - name: Stage Windows Runtime, GGML CPU Backends & Latest Official Tor
+        run: |
+          $env:PATH = "C:\msys64\ucrt64\bin;C:\msys64\usr\bin;$env:PATH"
+          $stage = Join-Path (Get-Location) "build\installer_stage"
+          if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+
+          Copy-Item -Force build\moodboost.exe "$stage\moodboost.exe"
+          Copy-Item -Force LICENSE "$stage\LICENSE.txt"
+
+          windeployqt6 --release --no-translations --no-opengl-sw --dir "$stage" "$stage\moodboost.exe"
+          Copy-Item -Force C:\msys64\ucrt64\bin\ggml-cpu-*.dll "$stage\"
+
+          foreach ($sub in @("tls", "multimedia", "networkinformation", "styles", "imageformats")) {
+            $srcSub = "C:\msys64\ucrt64\share\qt6\plugins\$sub"
+            if (Test-Path $srcSub) {
+              New-Item -ItemType Directory -Force -Path "$stage\$sub" | Out-Null
+              Copy-Item -Force "$srcSub\*.dll" "$stage\$sub\" -ErrorAction SilentlyContinue
+            }
+          }
+
+          # Download & SHA-256 verify the latest official Windows Tor Expert Bundle
+          $meta = Invoke-RestMethod -Uri "https://aus1.torproject.org/torbrowser/update_3/release/downloads.json"
+          $torVer = $meta.version
+          $torArchive = "tor-expert-bundle-windows-x86_64-$torVer.tar.gz"
+          $torUrl = "https://archive.torproject.org/tor-package-archive/torbrowser/$torVer/$torArchive"
+          $shaUrl = "https://archive.torproject.org/tor-package-archive/torbrowser/$torVer/sha256sums-signed-build.txt"
+
+          $sumsText = (Invoke-WebRequest -Uri $shaUrl -UseBasicParsing).Content
+          $expectedLine = ($sumsText -split "`n") | Where-Object { $_ -match "\s+\*?$([regex]::Escape($torArchive))\s*$" } | Select-Object -First 1
+          if (-not $expectedLine) { throw "Could not locate SHA-256 entry for $torArchive" }
+          $expectedSha = ($expectedLine.Trim() -split "\s+")[0].ToLower()
+
+          $tmpTar = Join-Path $env:RUNNER_TEMP $torArchive
+          Invoke-WebRequest -Uri $torUrl -OutFile $tmpTar -UseBasicParsing
+          $actualSha = (Get-FileHash -Path $tmpTar -Algorithm SHA256).Hash.ToLower()
+          if ($actualSha -ne $expectedSha) {
+            throw "Tor Expert Bundle SHA-256 mismatch! Expected $expectedSha, got $actualSha"
+          }
+
+          $torStage = Join-Path $stage "tor"
+          New-Item -ItemType Directory -Force -Path $torStage | Out-Null
+          tar.exe -xzf $tmpTar -C $torStage
+          Set-Content -Path (Join-Path $torStage "installed_version.txt") -Value $torVer -NoNewline
+          Remove-Item -Force $tmpTar
+
+          # Recursive UCRT64 DLL closure check (guarantees zero missing non-Windows DLLs)
+          python3 -c "
+          import os, re, shutil, subprocess, sys
+          stage = os.path.abspath(r'build/installer_stage')
+          ucrt_bin = r'C:\msys64\ucrt64\bin'
+          dll_re = re.compile(r'DLL Name:\s+(\S+)', re.IGNORECASE)
+          ucrt_map = {f.lower(): os.path.join(ucrt_bin, f) for f in os.listdir(ucrt_bin) if f.lower().endswith('.dll')}
+          scanned, queue, missing = set(), [], set()
+          for r, _, fs in os.walk(stage):
+              for f in fs:
+                  if f.lower().endswith(('.exe', '.dll')):
+                      queue.append(os.path.join(r, f))
+          while queue:
+              cur = queue.pop()
+              k = os.path.normcase(os.path.abspath(cur))
+              if k in scanned: continue
+              scanned.add(k)
+              out = subprocess.check_output(['objdump', '-p', cur], text=True, errors='replace')
+              for m in dll_re.finditer(out):
+                  imp = m.group(1)
+                  imp_l = imp.lower()
+                  dst = os.path.join(stage, imp)
+                  if os.path.exists(dst):
+                      if os.path.normcase(os.path.abspath(dst)) not in scanned:
+                          queue.append(dst)
+                      continue
+                  if imp_l in ucrt_map:
+                      shutil.copy2(ucrt_map[imp_l], dst)
+                      queue.append(dst)
+                  else:
+                      sys32 = os.path.join(r'C:\Windows\System32', imp)
+                      if not os.path.exists(sys32) and not imp_l.startswith(('api-ms-win-', 'ext-ms-')):
+                          missing.add((os.path.basename(cur), imp))
+          if missing:
+              print('Missing non-Windows DLLs:', sorted(missing))
+              sys.exit(1)
+          print('All Windows runtime DLLs verified cleanly.')
+          "
+
+      - name: Build NSIS Windows Setup Installer
+        run: |
+          $env:PATH = "C:\msys64\ucrt64\bin;C:\msys64\usr\bin;$env:PATH"
+          makensis.exe /V3 /DAPP_VERSION="$env:APP_VERSION" packaging\windows\moodboost.nsi
+          $outExe = "build\MoodBoost-$env:APP_VERSION-Windows-x64-Setup.exe"
+          $hash = (Get-FileHash -Path $outExe -Algorithm SHA256).Hash.ToLower()
+          "$hash  MoodBoost-$env:APP_VERSION-Windows-x64-Setup.exe" | Out-File -Encoding ascii "build\MoodBoost-$env:APP_VERSION-Windows-x64-Setup.exe.sha256"
+
+      - name: Upload Windows Setup Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MoodBoost-Windows-x64-Setup
+          path: |
+            build/MoodBoost-*-Windows-x64-Setup.exe
+            build/MoodBoost-*-Windows-x64-Setup.exe.sha256
+
+  build-linux-appimage:
+    name: Linux x86_64 AppImage
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Build Dependencies (Qt 6, SQLCipher, Botan 3)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential cmake ninja-build pkg-config git curl file patchelf \
+            desktop-file-utils libfuse2t64 libgl1-mesa-dev libvulkan-dev \
+            qt6-base-dev qt6-base-dev-tools qt6-multimedia-dev qt6-l10n-tools \
+            qt6-tools-dev-tools libqt6multimediawidgets6 qmake6 \
+            libsqlcipher-dev libssl-dev libbotan-3-dev \
+            libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-image0 \
+            libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 \
+            libxcb-xinerama0
+
+      - name: Configure & Build (Release)
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr
+          cmake --build build --parallel "$(nproc)"
+
+      - name: Run Qt Test Suites
+        run: |
+          QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure -V
+
+      - name: Assemble AppDir & Bundle Latest Official Linux Tor
+        run: |
+          mkdir -p AppDir/usr/bin \
+                   AppDir/usr/share/applications \
+                   AppDir/usr/share/icons/hicolor/256x256/apps \
+                   AppDir/usr/share/metainfo
+
+          install -m 755 build/moodboost AppDir/usr/bin/moodboost
+          install -m 644 packaging/linux/io.moodboost.MoodBoost.desktop AppDir/usr/share/applications/io.moodboost.MoodBoost.desktop
+          install -m 644 resources/icons/app_logo.png AppDir/usr/share/icons/hicolor/256x256/apps/moodboost.png
+          install -m 644 packaging/linux/io.moodboost.MoodBoost.metainfo.xml AppDir/usr/share/metainfo/io.moodboost.MoodBoost.metainfo.xml
+
+          # Copy any shared llama/ggml libraries (and symlinks) built by FetchContent into AppDir/usr/lib
+          mkdir -p AppDir/usr/lib
+          find build -maxdepth 5 \( -type f -o -type l \) \( -name "libllama*.so*" -o -name "libggml*.so*" \) -exec cp -a {} AppDir/usr/lib/ \; || true
+
+          # Download & SHA-256 verify the latest official Linux x86_64 Tor Expert Bundle
+          TOR_VER=$(curl -fsSL https://aus1.torproject.org/torbrowser/update_3/release/downloads.json | python3 -c "import sys, json; print(json.load(sys.stdin)['version'])")
+          TOR_ARCHIVE="tor-expert-bundle-linux-x86_64-${TOR_VER}.tar.gz"
+          TOR_URL="https://archive.torproject.org/tor-package-archive/torbrowser/${TOR_VER}/${TOR_ARCHIVE}"
+          SHA_URL="https://archive.torproject.org/tor-package-archive/torbrowser/${TOR_VER}/sha256sums-signed-build.txt"
+
+          EXPECTED_SHA=$(curl -fsSL "$SHA_URL" | awk -v f="$TOR_ARCHIVE" '$2 == f || $2 == "*"f {print tolower($1); exit}')
+          test -n "$EXPECTED_SHA"
+          curl -fsSL "$TOR_URL" -o "/tmp/${TOR_ARCHIVE}"
+          ACTUAL_SHA=$(sha256sum "/tmp/${TOR_ARCHIVE}" | awk '{print tolower($1)}')
+          if [ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]; then
+            echo "Tor SHA-256 mismatch: expected $EXPECTED_SHA, got $ACTUAL_SHA"
+            exit 1
+          fi
+
+          mkdir -p AppDir/usr/bin/tor
+          tar -xzf "/tmp/${TOR_ARCHIVE}" -C AppDir/usr/bin/tor
+          printf '%s' "$TOR_VER" > AppDir/usr/bin/tor/installed_version.txt
+          rm -f "/tmp/${TOR_ARCHIVE}"
+
+      - name: Build Linux x86_64 AppImage
+        env:
+          QMAKE: /usr/bin/qmake6
+          EXTRA_QT_PLUGINS: "tls;multimedia;networkinformation;imageformats;platforms"
+          LD_LIBRARY_PATH: "${{ github.workspace }}/AppDir/usr/lib"
+          OUTPUT: "MoodBoost-${{ env.APP_VERSION }}-x86_64.AppImage"
+        run: |
+          curl -fsSL -o linuxdeploy-x86_64.AppImage \
+            https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          curl -fsSL -o linuxdeploy-plugin-qt-x86_64.AppImage \
+            https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
+          chmod +x linuxdeploy-x86_64.AppImage linuxdeploy-plugin-qt-x86_64.AppImage
+          export PATH="$PWD:$PATH"
+
+          ./linuxdeploy-x86_64.AppImage --appimage-extract-and-run \
+            --appdir AppDir \
+            --desktop-file AppDir/usr/share/applications/io.moodboost.MoodBoost.desktop \
+            --icon-file AppDir/usr/share/icons/hicolor/256x256/apps/moodboost.png \
+            --plugin qt \
+            --output appimage
+
+          ls -lh "$OUTPUT"
+          sha256sum "$OUTPUT" > "${OUTPUT}.sha256"
+
+      - name: Upload Linux AppImage Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MoodBoost-Linux-x86_64-AppImage
+          path: |
+            MoodBoost-*-x86_64.AppImage
+            MoodBoost-*-x86_64.AppImage.sha256
+
+  release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [ build-windows, build-linux-appimage ]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download Windows Setup artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: MoodBoost-Windows-x64-Setup
+          path: release-assets
+
+      - name: Download Linux AppImage artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: MoodBoost-Linux-x86_64-AppImage
+          path: release-assets
+
+      - name: Generate combined SHA256SUMS.txt
+        run: |
+          cd release-assets
+          cat *.sha256 > SHA256SUMS.txt
+          rm -f *.sha256
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release-assets/MoodBoost-*-Windows-x64-Setup.exe
+            release-assets/MoodBoost-*-x86_64.AppImage
+            release-assets/SHA256SUMS.txt

@@ -1,0 +1,32 @@
+# Build outputs & installers
+build/
+out/
+dist/
+cmake-build-*/
+AppDir/
+*.AppImage
+*.exe
+*.dll
+*.so
+*.so.*
+*.dylib
+*.a
+*.lib
+*.o
+*.obj
+*.pdb
+
+# User encrypted vaults, AI models, and runtime data (never commit)
+*.db
+*.db-wal
+*.db-shm
+*.mbbackup
+*.gguf
+vault.meta
+
+# IDE & OS files
+.vscode/
+.idea/
+*.user
+.DS_Store
+Thumbs.db

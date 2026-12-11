@@ -1,0 +1,34 @@
+{
+  "server": "ia900000.us.archive.org",
+  "metadata": {
+    "identifier": "calming_visual_journey",
+    "title": "Calming Visual Journey Through Forest Streams"
+  },
+  "files": [
+    {
+      "name": "calming_forest stream 1080p.h.264",
+      "source": "derivative",
+      "format": "h.264",
+      "size": "154200000"
+    },
+    {
+      "name": "calming forest stream mp4 video.MPEG4",
+      "source": "original",
+      "format": "MPEG4",
+      "size": "320000000"
+    },
+    {
+      "name": "calming_visual_journey_meta.xml",
+      "source": "original",
+      "format": "Metadata",
+      "size": "4200"
+    },
+    {
+      "name": "private_confidential_notes.txt",
+      "source": "original",
+      "format": "Text",
+      "size": "1024",
+      "private": "true"
+    }
+  ]
+}

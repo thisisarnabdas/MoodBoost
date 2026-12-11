@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=MoodBoost
+GenericName=Encrypted Wellness Companion
+Comment=Privacy-first encrypted mood journal, wellness library, offline AI companion, and Tor anonymous group chat
+Exec=moodboost
+Icon=moodboost
+Terminal=false
+Categories=Utility;Qt;
+Keywords=mood;journal;wellness;encrypted;sqlcipher;tor;ai;mindfulness;
+StartupWMClass=moodboost

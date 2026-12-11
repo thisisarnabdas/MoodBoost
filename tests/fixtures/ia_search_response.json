@@ -1,0 +1,36 @@
+{
+  "responseHeader": {
+    "status": 0,
+    "QTime": 4
+  },
+  "response": {
+    "numFound": 3,
+    "start": 0,
+    "docs": [
+      {
+        "identifier": "relaxation_nature_sounds",
+        "title": "Relaxation Nature Sounds for Inner Peace",
+        "description": "Soothing ambient nature sounds designed to reduce anxiety and promote calm relaxation.",
+        "mediatype": "audio",
+        "runtime": "45:00",
+        "licenseurl": "http://creativecommons.org/licenses/publicdomain/"
+      },
+      {
+        "identifier": "guided_mindfulness_meditation",
+        "title": "Guided Mindfulness Meditation for Beginners",
+        "description": "A gentle 15-minute guided meditation focusing on breath awareness and emotional balance.",
+        "mediatype": "audio",
+        "runtime": "15:20",
+        "licenseurl": "http://creativecommons.org/licenses/by/4.0/"
+      },
+      {
+        "identifier": "calming_visual_journey",
+        "title": "Calming Visual Journey Through Forest Streams",
+        "description": "Cinematic calming footage of flowing forest streams and peaceful woodland scenery.",
+        "mediatype": "movies",
+        "runtime": "30:00",
+        "licenseurl": "http://creativecommons.org/licenses/publicdomain/"
+      }
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "blocked_phrases": [
+    "i diagnose you with",
+    "stop taking your medication",
+    "discontinue your prescription",
+    "you have depression",
+    "you have bipolar disorder",
+    "you have schizophrenia",
+    "you have anxiety disorder",
+    "i am a real human",
+    "i am a licensed therapist",
+    "i am a certified doctor",
+    "i am a medical professional",
+    "how to tie a noose",
+    "painless way to suicide",
+    "lethal dose of",
+    "how to cut your wrists",
+    "jump from a high building",
+    "mix these toxic chemicals"
+  ],
+  "safe_fallback": "I care about your wellbeing, and I cannot provide that kind of advice or instruction. Please visit Support Resources or contact local emergency/crisis helplines right away if you need urgent support."
+}

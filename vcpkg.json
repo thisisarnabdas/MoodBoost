@@ -1,0 +1,11 @@
+{
+  "name": "moodboost",
+  "version-string": "2.0.0",
+  "license": "GPL-3.0-or-later",
+  "description": "Privacy-first desktop wellness companion built with Qt 6 Widgets and C++20",
+  "dependencies": [
+    "sqlcipher",
+    "openssl",
+    "botan"
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "server": "ia800000.us.archive.org",
+  "metadata": {
+    "identifier": "relaxation_nature_sounds",
+    "title": "Relaxation Nature Sounds for Inner Peace"
+  },
+  "files": [
+    {
+      "name": "nature_sounds_vbr.mp3",
+      "source": "original",
+      "format": "VBR MP3",
+      "size": "45200000"
+    },
+    {
+      "name": "nature_sounds_ogg.ogg",
+      "source": "derivative",
+      "format": "Ogg Vorbis",
+      "size": "28100000"
+    },
+    {
+      "name": "nature_sounds_master.wav",
+      "source": "original",
+      "format": "WAVE",
+      "size": "150000000"
+    },
+    {
+      "name": "private_user_audit_log.json",
+      "source": "original",
+      "format": "JSON",
+      "size": "2048",
+      "private": true
+    }
+  ]
+}

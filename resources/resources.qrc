@@ -1,0 +1,57 @@
+<RCC>
+    <qresource prefix="/">
+        <file>ai/crisis_phrases.json</file>
+        <file>ai/models.json</file>
+        <file>ai/output_blocklist.json</file>
+
+        <file>content/affirmations.json</file>
+        <file>content/gratitude_prompts.json</file>
+        <file>content/helplines.json</file>
+        <file>content/library.json</file>
+        <file>content/articles/body_scan_meditation.html</file>
+        <file>content/articles/box_breathing.html</file>
+        <file>content/articles/building_motivation.html</file>
+        <file>content/articles/finding_purpose.html</file>
+        <file>content/articles/gratitude_practice.html</file>
+        <file>content/articles/grounding_54321.html</file>
+        <file>content/articles/managing_stress.html</file>
+        <file>content/articles/micro_goals.html</file>
+        <file>content/articles/morning_mindfulness.html</file>
+        <file>content/articles/nature_mindfulness.html</file>
+        <file>content/articles/overcoming_overwhelm.html</file>
+        <file>content/articles/progressive_relaxation.html</file>
+        <file>content/articles/self_compassion_break.html</file>
+        <file>content/articles/sleep_winddown.html</file>
+        <file>content/articles/slow_breathing.html</file>
+
+        <file>fonts/OFL.txt</file>
+        <file>fonts/Poppins-Bold.ttf</file>
+        <file>fonts/Poppins-Medium.ttf</file>
+        <file>fonts/Poppins-Regular.ttf</file>
+        <file>fonts/Poppins-SemiBold.ttf</file>
+
+        <file>icons/analytics.svg</file>
+        <file>icons/app_logo.png</file>
+        <file>icons/app_logo.svg</file>
+        <file>icons/companion.svg</file>
+        <file>icons/eye_closed.svg</file>
+        <file>icons/eye_open.svg</file>
+        <file>icons/games.svg</file>
+        <file>icons/help.svg</file>
+        <file>icons/home.svg</file>
+        <file>icons/journal.svg</file>
+        <file>icons/library.svg</file>
+        <file>icons/lock.svg</file>
+        <file>icons/profile.svg</file>
+        <file>icons/settings.svg</file>
+        <file>icons/tasks.svg</file>
+        <file>icons/theme.svg</file>
+
+        <file>sounds/chime.wav</file>
+        <file>sounds/clear.wav</file>
+        <file>sounds/click.wav</file>
+        <file>sounds/gameover.wav</file>
+        <file>sounds/pickup.wav</file>
+        <file>sounds/win.wav</file>
+    </qresource>
+</RCC>

@@ -1,0 +1,335 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include <QtTest>
+
+#include "core/KeyDerivation.h"
+#include "core/SecureBuffer.h"
+#include "core/Types.h"
+#include "core/VaultService.h"
+#include "repositories/AchievementRepository.h"
+#include "repositories/MoodRepository.h"
+#include "services/ArchiveService.h"
+#include "services/StreakService.h"
+
+#include <QByteArray>
+#include <QCoreApplication>
+#include <QDate>
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QTemporaryDir>
+#include <QTime>
+#include <QTimeZone>
+
+using namespace moodboost;
+
+namespace {
+
+SecureByteBuffer makeSecret(const char* utf8) {
+    QString s = QString::fromUtf8(utf8);
+    return secureFromQStringAndClear(s);
+}
+
+MoodEntry makeEntryAtLocalTime(const QDate& localDate,
+                               const QTime& localTime,
+                               int tzOffsetMin,
+                               const QString& moodKey,
+                               int valence) {
+    const QDateTime localDt(localDate, localTime, QTimeZone::fromSecondsAheadOfUtc(tzOffsetMin * 60));
+    MoodEntry e;
+    e.moodKey = moodKey;
+    e.valence = valence;
+    e.createdAt = localDt.toMSecsSinceEpoch();
+    e.tzOffsetMin = tzOffsetMin;
+    return e;
+}
+
+QByteArray loadFixtureBytes(const QString& fileName) {
+    QStringList candidateDirs;
+#ifdef MOODBOOST_TEST_FIXTURES_DIR
+    candidateDirs << QString::fromUtf8(MOODBOOST_TEST_FIXTURES_DIR);
+#endif
+    const QString appDir = QCoreApplication::applicationDirPath();
+    candidateDirs << QDir(appDir).filePath(QStringLiteral("fixtures"))
+                  << QDir(appDir).filePath(QStringLiteral("../tests/fixtures"))
+                  << QDir(appDir).filePath(QStringLiteral("../../tests/fixtures"))
+                  << QDir(appDir).filePath(QStringLiteral("../../../tests/fixtures"))
+                  << QStringLiteral("tests/fixtures")
+                  << QStringLiteral("../tests/fixtures");
+
+    for (const QString& dir : candidateDirs) {
+        const QString fullPath = QDir(dir).filePath(fileName);
+        QFile file(fullPath);
+        if (file.exists() && file.open(QIODevice::ReadOnly)) {
+            return file.readAll();
+        }
+    }
+    return {};
+}
+
+} // namespace
+
+class TestServicesAndStreaks : public QObject {
+    Q_OBJECT
+
+private slots:
+    void testStreakAcrossTimeZonesAndDstTransitions();
+    void testStreakMilestonesWithEncryptedRepository();
+    void testGentleCheckInThreeConsecutiveLowValenceDays();
+    void testArchiveSanitizeLuceneTerms();
+    void testArchiveParseSearchResponseFixture();
+    void testArchiveResolvePlayableMediaFixtures();
+};
+
+void TestServicesAndStreaks::testStreakAcrossTimeZonesAndDstTransitions() {
+    // Entries logged near UTC midnight across UTC+6 (Dhaka +360), UTC-5 (New York -300),
+    // and US spring-forward DST transition (-300 -> -240) at 23:30 local time where UTC date is already tomorrow.
+    QVector<MoodEntry> entries;
+    entries << makeEntryAtLocalTime(QDate(2026, 3, 6),  QTime(0, 15),  +360, QStringLiteral("calm"),     1); // UTC: 2026-03-05 18:15Z
+    entries << makeEntryAtLocalTime(QDate(2026, 3, 7),  QTime(23, 30), -300, QStringLiteral("happy"),    2); // UTC: 2026-03-08 04:30Z
+    entries << makeEntryAtLocalTime(QDate(2026, 3, 8),  QTime(23, 30), -240, QStringLiteral("grateful"), 2); // DST day, UTC: 2026-03-09 03:30Z
+    entries << makeEntryAtLocalTime(QDate(2026, 3, 9),  QTime(22, 00), -240, QStringLiteral("happy"),    2); // UTC: 2026-03-10 02:00Z
+    entries << makeEntryAtLocalTime(QDate(2026, 3, 10), QTime(0, 45),  +360, QStringLiteral("calm"),     1); // UTC: 2026-03-09 18:45Z
+    entries << makeEntryAtLocalTime(QDate(2026, 3, 11), QTime(12, 00),   +60, QStringLiteral("neutral"),  0); // UTC: 2026-03-11 11:00Z
+    entries << makeEntryAtLocalTime(QDate(2026, 3, 12), QTime(23, 45), -300, QStringLiteral("excited"),  2); // UTC: 2026-03-13 04:45Z
+
+    QCOMPARE(entries[0].localDate(), QDate(2026, 3, 6));
+    QCOMPARE(entries[1].localDate(), QDate(2026, 3, 7));
+    QCOMPARE(entries[2].localDate(), QDate(2026, 3, 8));
+    QCOMPARE(entries[4].localDate(), QDate(2026, 3, 10));
+    QCOMPARE(entries[6].localDate(), QDate(2026, 3, 12));
+
+    // Today == 2026-03-12 (logged today) -> 7-day active streak
+    {
+        const StreakMetrics m = StreakService::calculateMetrics(entries, QDate(2026, 3, 12));
+        QCOMPARE(m.currentStreak, 7);
+        QCOMPARE(m.longestStreak, 7);
+        QCOMPARE(m.totalEntries, 7);
+    }
+
+    // Today == 2026-03-13 (no entry today yet, logged yesterday 2026-03-12) -> streak preserved
+    {
+        const StreakMetrics m = StreakService::calculateMetrics(entries, QDate(2026, 3, 13));
+        QCOMPARE(m.currentStreak, 7);
+        QCOMPARE(m.longestStreak, 7);
+    }
+
+    // Today == 2026-03-14 (yesterday 2026-03-13 missed) -> current streak broken, longest preserved
+    {
+        const StreakMetrics m = StreakService::calculateMetrics(entries, QDate(2026, 3, 14));
+        QCOMPARE(m.currentStreak, 0);
+        QCOMPARE(m.longestStreak, 7);
+    }
+}
+
+void TestServicesAndStreaks::testStreakMilestonesWithEncryptedRepository() {
+    QTemporaryDir tmpDir;
+    QVERIFY(tmpDir.isValid());
+
+    VaultService vault(tmpDir.path());
+    const VaultResult createRes = vault.createVault(
+        makeSecret("StreakVaultPass99!"),
+        QStringLiteral("StreakUser"),
+        KeyDerivation::createMinimumTestParams());
+    QVERIFY2(createRes.ok(), qPrintable(createRes.errorMessage));
+
+    MoodRepository moodRepo(vault.database());
+    AchievementRepository achievementRepo(vault.database());
+    StreakService streakService;
+
+    // 3 consecutive local days across mixed timezones -> unlocks streak_3, not streak_7
+    QVERIFY(moodRepo.insert(makeEntryAtLocalTime(QDate(2026, 3, 10), QTime(0, 30), +360, QStringLiteral("calm"), 1)) > 0);
+    QVERIFY(moodRepo.insert(makeEntryAtLocalTime(QDate(2026, 3, 11), QTime(23, 30), -300, QStringLiteral("happy"), 2)) > 0);
+    QVERIFY(moodRepo.insert(makeEntryAtLocalTime(QDate(2026, 3, 12), QTime(23, 30), -240, QStringLiteral("grateful"), 2)) > 0);
+
+    const StreakMetrics m3 = streakService.evaluateAndAwardMilestones(moodRepo, achievementRepo, QDate(2026, 3, 12));
+    QCOMPARE(m3.currentStreak, 3);
+    QVERIFY(achievementRepo.isUnlocked(QStringLiteral("streak_3")));
+    QVERIFY(!achievementRepo.isUnlocked(QStringLiteral("streak_7")));
+
+    // Extend to 7 consecutive days -> unlocks streak_7
+    QVERIFY(moodRepo.insert(makeEntryAtLocalTime(QDate(2026, 3, 6), QTime(1, 0), +360, QStringLiteral("happy"), 2)) > 0);
+    QVERIFY(moodRepo.insert(makeEntryAtLocalTime(QDate(2026, 3, 7), QTime(23, 30), -300, QStringLiteral("happy"), 2)) > 0);
+    QVERIFY(moodRepo.insert(makeEntryAtLocalTime(QDate(2026, 3, 8), QTime(23, 30), -240, QStringLiteral("happy"), 2)) > 0);
+    QVERIFY(moodRepo.insert(makeEntryAtLocalTime(QDate(2026, 3, 9), QTime(12, 0), +60, QStringLiteral("happy"), 2)) > 0);
+
+    const StreakMetrics m7 = streakService.evaluateAndAwardMilestones(moodRepo, achievementRepo, QDate(2026, 3, 12));
+    QCOMPARE(m7.currentStreak, 7);
+    QCOMPARE(m7.longestStreak, 7);
+    QVERIFY(achievementRepo.isUnlocked(QStringLiteral("streak_3")));
+    QVERIFY(achievementRepo.isUnlocked(QStringLiteral("streak_7")));
+}
+
+void TestServicesAndStreaks::testGentleCheckInThreeConsecutiveLowValenceDays() {
+    // 1) Only 2 consecutive low-valence days -> must NOT trigger
+    {
+        QTemporaryDir tmpDir;
+        QVERIFY(tmpDir.isValid());
+        VaultService vault(tmpDir.path());
+        QVERIFY(vault.createVault(makeSecret("CheckInPass2026!"), QString(), KeyDerivation::createMinimumTestParams()).ok());
+        MoodRepository moodRepo(vault.database());
+
+        QVERIFY(moodRepo.insert(makeEntryAtLocalTime(QDate(2026, 5, 1), QTime(12, 0), +60, QStringLiteral("sad"), -2)) > 0);
+        QVERIFY(moodRepo.insert(makeEntryAtLocalTime(QDate(2026, 5, 2), QTime(12, 0), +60, QStringLiteral("anxious"), -2)) > 0);
+        QVERIFY(!moodRepo.hasThreeConsecutiveLowValenceLoggedDays(-1.5));
+    }
+
+    // 2) 3 low-valence days with a missed calendar day (non-consecutive) -> must NOT trigger
+    {
+        QTemporaryDir tmpDir;
+        QVERIFY(tmpDir.isValid());
+        VaultService vault(tmpDir.path());
+        QVERIFY(vault.createVault(makeSecret("CheckInPass2026!"), QString(), KeyDerivation::createMinimumTestParams()).ok());
+        MoodRepository moodRepo(vault.database());
+
+        QVERIFY(moodRepo.insert(makeEntryAtLocalTime(QDate(2026, 5, 1), QTime(12, 0), +60, QStringLiteral("sad"), -2)) > 0);
+        QVERIFY(moodRepo.insert(makeEntryAtLocalTime(QDate(2026, 5, 3), QTime(12, 0), +60, QStringLiteral("sad"), -2)) > 0);
+        QVERIFY(moodRepo.insert(makeEntryAtLocalTime(QDate(2026, 5, 4), QTime(12, 0), +60, QStringLiteral("stressed"), -2)) > 0);
+        QVERIFY(!moodRepo.hasThreeConsecutiveLowValenceLoggedDays(-1.5));
+    }
+
+    // 3) 3 consecutive calendar days where middle day averages > -1.5 -> must NOT trigger
+    {
+        QTemporaryDir tmpDir;
+        QVERIFY(tmpDir.isValid());
+        VaultService vault(tmpDir.path());
+        QVERIFY(vault.createVault(makeSecret("CheckInPass2026!"), QString(), KeyDerivation::createMinimumTestParams()).ok());
+        MoodRepository moodRepo(vault.database());
+
+        QVERIFY(moodRepo.insert(makeEntryAtLocalTime(QDate(2026, 5, 10), QTime(12, 0), +60, QStringLiteral("sad"), -2)) > 0);
+        QVERIFY(moodRepo.insert(makeEntryAtLocalTime(QDate(2026, 5, 11), QTime(9, 0), +60, QStringLiteral("sad"), -2)) > 0);
+        QVERIFY(moodRepo.insert(makeEntryAtLocalTime(QDate(2026, 5, 11), QTime(18, 0), +60, QStringLiteral("happy"), 2)) > 0);
+        QVERIFY(moodRepo.insert(makeEntryAtLocalTime(QDate(2026, 5, 12), QTime(12, 0), +60, QStringLiteral("anxious"), -2)) > 0);
+        QVERIFY(!moodRepo.hasThreeConsecutiveLowValenceLoggedDays(-1.5));
+    }
+
+    // 4) 3 consecutive logged days all averaging <= -1.5 -> MUST trigger
+    {
+        QTemporaryDir tmpDir;
+        QVERIFY(tmpDir.isValid());
+        VaultService vault(tmpDir.path());
+        QVERIFY(vault.createVault(makeSecret("CheckInPass2026!"), QString(), KeyDerivation::createMinimumTestParams()).ok());
+        MoodRepository moodRepo(vault.database());
+
+        QVERIFY(moodRepo.insert(makeEntryAtLocalTime(QDate(2026, 5, 10), QTime(12, 0), +60, QStringLiteral("sad"), -2)) > 0);
+        QVERIFY(moodRepo.insert(makeEntryAtLocalTime(QDate(2026, 5, 11), QTime(12, 0), +60, QStringLiteral("stressed"), -2)) > 0);
+        // Day 3 has -2 and -1 => daily average = -1.5 (inclusive threshold <= -1.5)
+        QVERIFY(moodRepo.insert(makeEntryAtLocalTime(QDate(2026, 5, 12), QTime(10, 0), +60, QStringLiteral("lonely"), -2)) > 0);
+        QVERIFY(moodRepo.insert(makeEntryAtLocalTime(QDate(2026, 5, 12), QTime(20, 0), +60, QStringLiteral("tired"), -1)) > 0);
+        QVERIFY(moodRepo.hasThreeConsecutiveLowValenceLoggedDays(-1.5));
+    }
+}
+
+void TestServicesAndStreaks::testArchiveSanitizeLuceneTerms() {
+    const QString raw = QStringLiteral(
+        "calm +mindfulness -stress && || ! (anxiety) {sleep} [rest] ^\"peace\"~ *breath? : \\ /");
+    const QString sanitized = ArchiveService::sanitizeLuceneTerms(raw);
+
+    const QString forbidden = QStringLiteral("+-&|!(){}[]^\"~*?:\\/");
+    for (const QChar ch : forbidden) {
+        QVERIFY2(!sanitized.contains(ch), qPrintable(QStringLiteral("Forbidden Lucene char remained: %1").arg(ch)));
+    }
+    QVERIFY(sanitized.contains(QStringLiteral("calm")));
+    QVERIFY(sanitized.contains(QStringLiteral("mindfulness")));
+    QVERIFY(sanitized.contains(QStringLiteral("breath")));
+}
+
+void TestServicesAndStreaks::testArchiveParseSearchResponseFixture() {
+    const QByteArray bytes = loadFixtureBytes(QStringLiteral("ia_search_response.json"));
+    QVERIFY2(!bytes.isEmpty(), "Failed to load tests/fixtures/ia_search_response.json");
+
+    ArchiveSearchPage page;
+    QString err;
+    QVERIFY2(ArchiveService::parseSearchResponse(bytes, page, &err), qPrintable(err));
+
+    QCOMPARE(page.numFound, 3);
+    QCOMPARE(page.start, 0);
+    QCOMPARE(page.items.size(), 3);
+
+    QCOMPARE(page.items[0].identifier, QStringLiteral("relaxation_nature_sounds"));
+    QCOMPARE(page.items[0].title, QStringLiteral("Relaxation Nature Sounds for Inner Peace"));
+    QVERIFY(page.items[0].description.contains(QStringLiteral("Soothing ambient nature sounds")));
+    QCOMPARE(page.items[0].mediaType, QStringLiteral("audio"));
+    QVERIFY(page.items[0].runtimeSec.has_value());
+    QCOMPARE(*page.items[0].runtimeSec, 45 * 60);
+
+    QCOMPARE(page.items[1].identifier, QStringLiteral("guided_mindfulness_meditation"));
+    QCOMPARE(page.items[1].title, QStringLiteral("Guided Mindfulness Meditation for Beginners"));
+    QVERIFY(page.items[1].description.contains(QStringLiteral("15-minute guided meditation")));
+    QCOMPARE(page.items[1].mediaType, QStringLiteral("audio"));
+    QVERIFY(page.items[1].runtimeSec.has_value());
+    QCOMPARE(*page.items[1].runtimeSec, 15 * 60 + 20);
+
+    QCOMPARE(page.items[2].identifier, QStringLiteral("calming_visual_journey"));
+    QCOMPARE(page.items[2].title, QStringLiteral("Calming Visual Journey Through Forest Streams"));
+    QVERIFY(page.items[2].description.contains(QStringLiteral("flowing forest streams")));
+    QCOMPARE(page.items[2].mediaType, QStringLiteral("movies"));
+    QVERIFY(page.items[2].runtimeSec.has_value());
+    QCOMPARE(*page.items[2].runtimeSec, 30 * 60);
+}
+
+void TestServicesAndStreaks::testArchiveResolvePlayableMediaFixtures() {
+    // Video fixture: skips "private": "true", prefers h.264, percent-encodes spaces in /download/{id}/{encoded_file}
+    {
+        const QByteArray videoBytes = loadFixtureBytes(QStringLiteral("ia_metadata_video.json"));
+        QVERIFY2(!videoBytes.isEmpty(), "Failed to load tests/fixtures/ia_metadata_video.json");
+
+        ArchiveResolvedMedia resolved;
+        QString err;
+        QVERIFY2(ArchiveService::resolvePlayableMediaFromMetadata(
+                     QStringLiteral("calming_visual_journey"),
+                     QStringLiteral("movies"),
+                     videoBytes,
+                     resolved,
+                     &err),
+                 qPrintable(err));
+
+        QCOMPARE(resolved.identifier, QStringLiteral("calming_visual_journey"));
+        QCOMPARE(resolved.format, QStringLiteral("h.264"));
+        QCOMPARE(resolved.fileName, QStringLiteral("calming_forest stream 1080p.h.264"));
+        const QString encodedUrl = resolved.downloadUrl.toString(QUrl::FullyEncoded);
+        QVERIFY2(encodedUrl.contains(QStringLiteral("/download/calming_visual_journey/calming_forest%20stream%201080p.h.264")),
+                 qPrintable(encodedUrl));
+        QVERIFY(!encodedUrl.contains(QStringLiteral("private_confidential_notes")));
+    }
+
+    // Audio fixture: skips "private": true, prefers VBR MP3
+    {
+        const QByteArray audioBytes = loadFixtureBytes(QStringLiteral("ia_metadata_audio.json"));
+        QVERIFY2(!audioBytes.isEmpty(), "Failed to load tests/fixtures/ia_metadata_audio.json");
+
+        ArchiveResolvedMedia resolved;
+        QString err;
+        QVERIFY2(ArchiveService::resolvePlayableMediaFromMetadata(
+                     QStringLiteral("relaxation_nature_sounds"),
+                     QStringLiteral("audio"),
+                     audioBytes,
+                     resolved,
+                     &err),
+                 qPrintable(err));
+
+        QCOMPARE(resolved.identifier, QStringLiteral("relaxation_nature_sounds"));
+        QCOMPARE(resolved.format, QStringLiteral("VBR MP3"));
+        QCOMPARE(resolved.fileName, QStringLiteral("nature_sounds_vbr.mp3"));
+        const QString encodedUrl = resolved.downloadUrl.toString(QUrl::FullyEncoded);
+        QVERIFY2(encodedUrl.contains(QStringLiteral("/download/relaxation_nature_sounds/nature_sounds_vbr.mp3")),
+                 qPrintable(encodedUrl));
+        QVERIFY(!encodedUrl.contains(QStringLiteral("private_user_audit_log")));
+    }
+
+    // Metadata containing ONLY private files must be rejected
+    {
+        const QByteArray onlyPrivate = QByteArrayLiteral(R"({
+            "files": [
+                {"name": "secret.mp3", "format": "VBR MP3", "private": "true"},
+                {"name": "secret2.h264", "format": "h.264", "private": true}
+            ]
+        })");
+        ArchiveResolvedMedia resolved;
+        QString err;
+        QVERIFY(!ArchiveService::resolvePlayableMediaFromMetadata(
+            QStringLiteral("private_item"), QStringLiteral("audio"), onlyPrivate, resolved, &err));
+    }
+}
+
+QTEST_MAIN(TestServicesAndStreaks)
+#include "tst_services_and_streaks.moc"

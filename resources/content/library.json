@@ -1,0 +1,137 @@
+[
+  {
+    "id": "local_slow_breathing",
+    "title": "The Science of Slow Breathing",
+    "summary": "How rhythmic breathing activates your calm response in under two minutes.",
+    "category": "Anxiety",
+    "type": "Articles",
+    "reading_time_min": 4,
+    "file": ":/content/articles/slow_breathing.html"
+  },
+  {
+    "id": "local_box_breathing",
+    "title": "Box Breathing Exercise",
+    "summary": "A 4-part rhythmic breathing technique used by elite performers to regain focus.",
+    "category": "Anxiety",
+    "type": "Exercises",
+    "reading_time_min": 3,
+    "file": ":/content/articles/box_breathing.html"
+  },
+  {
+    "id": "local_grounding_54321",
+    "title": "The 5-4-3-2-1 Sensory Grounding Method",
+    "summary": "A simple mindfulness practice to anchor yourself during anxious moments.",
+    "category": "Anxiety",
+    "type": "Exercises",
+    "reading_time_min": 3,
+    "file": ":/content/articles/grounding_54321.html"
+  },
+  {
+    "id": "local_managing_stress",
+    "title": "Understanding and Managing Daily Stress",
+    "summary": "Practical frameworks for identifying stressors and protecting your mental energy.",
+    "category": "Stress Relief",
+    "type": "Articles",
+    "reading_time_min": 5,
+    "file": ":/content/articles/managing_stress.html"
+  },
+  {
+    "id": "local_progressive_relaxation",
+    "title": "Progressive Muscle Relaxation",
+    "summary": "Systematically tensing and releasing muscle groups to melt away physical tension.",
+    "category": "Stress Relief",
+    "type": "Exercises",
+    "reading_time_min": 6,
+    "file": ":/content/articles/progressive_relaxation.html"
+  },
+  {
+    "id": "local_nature_mindfulness",
+    "title": "Finding Calm Through Nature Mindfulness",
+    "summary": "How connecting with natural surroundings restores mental fatigue and brings peace.",
+    "category": "Mindfulness",
+    "type": "Articles",
+    "reading_time_min": 4,
+    "file": ":/content/articles/nature_mindfulness.html"
+  },
+  {
+    "id": "local_body_scan_meditation",
+    "title": "Introduction to Body Scan Meditation",
+    "summary": "A guided mental journey through your body to cultivate deep awareness and relaxation.",
+    "category": "Mindfulness",
+    "type": "Meditations",
+    "reading_time_min": 5,
+    "file": ":/content/articles/body_scan_meditation.html"
+  },
+  {
+    "id": "local_building_motivation",
+    "title": "Igniting Sustainable Motivation",
+    "summary": "Moving away from burnout culture and finding gentle, purposeful drive.",
+    "category": "Motivation",
+    "type": "Articles",
+    "reading_time_min": 4,
+    "file": ":/content/articles/building_motivation.html"
+  },
+  {
+    "id": "local_micro_goals",
+    "title": "The Power of Micro-Goals",
+    "summary": "How breaking overwhelming tasks into tiny steps builds unbreakable momentum.",
+    "category": "Motivation",
+    "type": "Exercises",
+    "reading_time_min": 3,
+    "file": ":/content/articles/micro_goals.html"
+  },
+  {
+    "id": "local_morning_mindfulness",
+    "title": "A Gentle Morning Mindfulness Routine",
+    "summary": "Start your day with intention, presence, and calm focus instead of rushing.",
+    "category": "Mindfulness",
+    "type": "Exercises",
+    "reading_time_min": 4,
+    "file": ":/content/articles/morning_mindfulness.html"
+  },
+  {
+    "id": "local_sleep_winddown",
+    "title": "Creating an Evening Wind-Down Ritual",
+    "summary": "Signal to your nervous system that it is safe to rest and rejuvenate.",
+    "category": "Stress Relief",
+    "type": "Articles",
+    "reading_time_min": 5,
+    "file": ":/content/articles/sleep_winddown.html"
+  },
+  {
+    "id": "local_gratitude_practice",
+    "title": "The Neurological Benefits of Gratitude",
+    "summary": "How daily appreciation rewires neural pathways for lasting resilience and joy.",
+    "category": "Mindfulness",
+    "type": "Articles",
+    "reading_time_min": 4,
+    "file": ":/content/articles/gratitude_practice.html"
+  },
+  {
+    "id": "local_overcoming_overwhelm",
+    "title": "Navigating Moments of Acute Overwhelm",
+    "summary": "Immediate grounding steps to take when everything feels like too much at once.",
+    "category": "Anxiety",
+    "type": "Articles",
+    "reading_time_min": 4,
+    "file": ":/content/articles/overcoming_overwhelm.html"
+  },
+  {
+    "id": "local_self_compassion_break",
+    "title": "The Self-Compassion Break",
+    "summary": "A 3-step practice by Dr. Kristin Neff to soothe emotional distress instantly.",
+    "category": "Stress Relief",
+    "type": "Meditations",
+    "reading_time_min": 3,
+    "file": ":/content/articles/self_compassion_break.html"
+  },
+  {
+    "id": "local_finding_purpose",
+    "title": "Aligning Daily Actions with Personal Values",
+    "summary": "Discovering what truly matters to you to cultivate deep, authentic motivation.",
+    "category": "Motivation",
+    "type": "Articles",
+    "reading_time_min": 5,
+    "file": ":/content/articles/finding_purpose.html"
+  }
+]
