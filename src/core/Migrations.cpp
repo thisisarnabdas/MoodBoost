@@ -9,7 +9,7 @@ int Migrations::readUserVersion(SQLite::Database& db) {
 
 bool Migrations::apply(SQLite::Database& db, QString* errorOut) {
     try {
-        int version = readUserVersion(db);
+        const int version = readUserVersion(db);
         if (version > kLatestVersion) {
             if (errorOut) {
                 *errorOut = QStringLiteral("Database schema version (%1) is newer than this application supports (%2).")
@@ -32,6 +32,7 @@ bool Migrations::apply(SQLite::Database& db, QString* errorOut) {
                   tz_offset_min INTEGER NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS idx_moods_created ON moods(created_at DESC);
+                CREATE INDEX IF NOT EXISTS idx_moods_key_created ON moods(mood_key, created_at DESC);
 
                 CREATE TABLE IF NOT EXISTS tasks (
                   id           INTEGER PRIMARY KEY,
@@ -47,6 +48,7 @@ bool Migrations::apply(SQLite::Database& db, QString* errorOut) {
                   completed_at INTEGER
                 );
                 CREATE INDEX IF NOT EXISTS idx_tasks_status_due ON tasks(is_completed, due_date);
+                CREATE INDEX IF NOT EXISTS idx_tasks_status_sort ON tasks(is_completed, sort_order);
 
                 CREATE TABLE IF NOT EXISTS gratitude_entries (
                   id            INTEGER PRIMARY KEY,
@@ -57,6 +59,7 @@ bool Migrations::apply(SQLite::Database& db, QString* errorOut) {
                   created_at    INTEGER NOT NULL,
                   tz_offset_min INTEGER NOT NULL
                 );
+                CREATE INDEX IF NOT EXISTS idx_gratitude_created ON gratitude_entries(created_at DESC);
 
                 CREATE TABLE IF NOT EXISTS feedback (
                   id         INTEGER PRIMARY KEY,
@@ -70,7 +73,7 @@ bool Migrations::apply(SQLite::Database& db, QString* errorOut) {
                   identifier  TEXT PRIMARY KEY,
                   title       TEXT    NOT NULL,
                   description TEXT,
-                  media_type  TEXT    NOT NULL CHECK (media_type IN ('movies','audio')),
+                  media_type  TEXT    NOT NULL CHECK (media_type IN ('texts','audio','movies')),
                   category    TEXT,
                   media_url   TEXT,
                   runtime_sec INTEGER,
@@ -79,14 +82,21 @@ bool Migrations::apply(SQLite::Database& db, QString* errorOut) {
                   cached_at   INTEGER NOT NULL,
                   expires_at  INTEGER
                 );
+                CREATE INDEX IF NOT EXISTS idx_cached_content_fav_time
+                  ON cached_content(is_favorite DESC, cached_at DESC);
+                CREATE INDEX IF NOT EXISTS idx_cached_content_media_type
+                  ON cached_content(media_type, is_favorite DESC, cached_at DESC);
+                CREATE INDEX IF NOT EXISTS idx_cached_content_expires
+                  ON cached_content(expires_at) WHERE is_favorite = 0 AND expires_at IS NOT NULL;
 
                 CREATE TABLE IF NOT EXISTS content_history (
                   id          INTEGER PRIMARY KEY,
-                  source      TEXT    NOT NULL CHECK (source IN ('local','ia')),
+                  source      TEXT    NOT NULL DEFAULT 'ia' CHECK (source IN ('ia')),
                   content_ref TEXT    NOT NULL,
                   viewed_at   INTEGER NOT NULL
                 );
-                CREATE INDEX IF NOT EXISTS idx_history_viewed ON content_history(viewed_at DESC);
+                CREATE INDEX IF NOT EXISTS idx_history_source_viewed
+                  ON content_history(source, viewed_at DESC);
 
                 CREATE TABLE IF NOT EXISTS game_stats (
                   game_id       TEXT    NOT NULL,
@@ -112,6 +122,7 @@ bool Migrations::apply(SQLite::Database& db, QString* errorOut) {
                   created_at INTEGER NOT NULL,
                   updated_at INTEGER NOT NULL
                 );
+                CREATE INDEX IF NOT EXISTS idx_ai_conv_updated ON ai_conversations(updated_at DESC);
 
                 CREATE TABLE IF NOT EXISTS ai_messages (
                   id              INTEGER PRIMARY KEY,

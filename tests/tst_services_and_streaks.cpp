@@ -6,6 +6,7 @@
 #include "core/Types.h"
 #include "core/VaultService.h"
 #include "repositories/AchievementRepository.h"
+#include "repositories/ContentRepository.h"
 #include "repositories/MoodRepository.h"
 #include "services/ArchiveService.h"
 #include "services/StreakService.h"
@@ -78,6 +79,7 @@ private slots:
     void testArchiveSanitizeLuceneTerms();
     void testArchiveParseSearchResponseFixture();
     void testArchiveResolvePlayableMediaFixtures();
+    void testContentRepositoryAllMediaTypesAndBatch();
 };
 
 void TestServicesAndStreaks::testStreakAcrossTimeZonesAndDstTransitions() {
@@ -386,6 +388,56 @@ void TestServicesAndStreaks::testArchiveResolvePlayableMediaFixtures() {
         QVERIFY(!ArchiveService::resolvePlayableMediaFromMetadata(
             QStringLiteral("private_item"), QStringLiteral("audio"), onlyPrivate, resolved, &err));
     }
+}
+
+void TestServicesAndStreaks::testContentRepositoryAllMediaTypesAndBatch() {
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+
+    VaultService vault(dir.path());
+    auto pass = makeSecret("FreshSchemaPass#2026!");
+    const VaultResult createRes = vault.createVault(pass, QString(), KeyDerivation::createMinimumTestParams());
+    QVERIFY2(createRes.ok(), qPrintable(createRes.errorMessage));
+
+    ContentRepository contentRepo(vault.database());
+
+    CachedContentItem book;
+    book.identifier = QStringLiteral("meditations_aurelius");
+    book.title = QStringLiteral("Meditations");
+    book.mediaType = QStringLiteral("texts");
+    book.category = QStringLiteral("Mindfulness");
+    book.isFavorite = true;
+
+    CachedContentItem audio;
+    audio.identifier = QStringLiteral("calming_piano_01");
+    audio.title = QStringLiteral("Calming Piano");
+    audio.mediaType = QStringLiteral("audio");
+
+    CachedContentItem video;
+    video.identifier = QStringLiteral("forest_walk_01");
+    video.title = QStringLiteral("Forest Walk");
+    video.mediaType = QStringLiteral("movies");
+
+    CachedContentItem weird;
+    weird.identifier = QStringLiteral("live_concert_etree");
+    weird.title = QStringLiteral("Live Ambient Set");
+    weird.mediaType = QStringLiteral("etree"); // Must normalize cleanly without throwing
+
+    QVERIFY(contentRepo.upsertCachedBatch({book, audio, video, weird}));
+
+    const auto all = contentRepo.fetchAllCached(false);
+    QCOMPARE(all.size(), 4);
+    const auto favs = contentRepo.fetchAllCached(true);
+    QCOMPARE(favs.size(), 1);
+    QCOMPARE(favs.first().identifier, QStringLiteral("meditations_aurelius"));
+    QCOMPARE(favs.first().mediaType, QStringLiteral("texts"));
+
+    const auto normalized = contentRepo.findCached(QStringLiteral("live_concert_etree"));
+    QVERIFY(normalized.has_value());
+    QCOMPARE(normalized->mediaType, QStringLiteral("audio"));
+
+    contentRepo.recordView(QStringLiteral("ia"), QStringLiteral("meditations_aurelius"));
+    QVERIFY(contentRepo.recentlyViewedRefs(QStringLiteral("ia"), 7).contains(QStringLiteral("meditations_aurelius")));
 }
 
 QTEST_MAIN(TestServicesAndStreaks)

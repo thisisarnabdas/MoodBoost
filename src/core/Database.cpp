@@ -98,6 +98,8 @@ DbOpenStatus Database::openEncrypted(const QString& dbPath, const SecureByteBuff
         }
 
         db->exec("PRAGMA journal_mode = DELETE;");
+        db->exec("PRAGMA synchronous = NORMAL;");
+        db->exec("PRAGMA cache_size = -8000;");
         db->exec("PRAGMA foreign_keys = ON;");
 
         m_db = std::move(db);

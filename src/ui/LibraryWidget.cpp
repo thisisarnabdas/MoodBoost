@@ -338,17 +338,23 @@ LibraryWidget::LibraryWidget(ContentRepository* contentRepo,
                     m_hasLoadedInitialSearch = true;
                     QVector<UnifiedContentItem> items;
                     items.reserve(page.items.size());
+                    QVector<CachedContentItem> toCache;
+                    toCache.reserve(page.items.size());
                     for (const auto& raw : page.items) {
                         CachedContentItem item = raw;
+                        item.mediaType = ContentRepository::normalizeMediaType(item.mediaType);
                         if (item.category.isEmpty() && categoryTag != QStringLiteral("All")) {
                             item.category = categoryTag;
                         }
                         if (m_contentRepo) {
                             item.isFavorite = m_contentRepo->isFavorite(item.identifier);
-                            m_contentRepo->upsertCachedContent(item);
                         }
+                        toCache.append(item);
                         items.append(cachedToUnified(item, false));
                         m_archiveService->requestThumbnail(item.identifier);
+                    }
+                    if (m_contentRepo && !toCache.isEmpty()) {
+                        m_contentRepo->upsertCachedBatch(toCache);
                     }
                     m_resultsModel->setItems(items);
                     m_statusBannerLabel->setText(
@@ -480,7 +486,17 @@ LibraryWidget::LibraryWidget(ContentRepository* contentRepo,
     if (m_settingsRepo) {
         connect(m_settingsRepo, &SettingsRepository::settingChanged, this, [this](const QString& key) {
             if (key == QStringLiteral("online_content_enabled") || key == QStringLiteral("ai_enabled")) {
-                refreshLibrary();
+                m_hasLoadedInitialSearch = false;
+                if (isVisible()) {
+                    refreshLibrary();
+                } else {
+                    const bool online = m_settingsRepo->onlineContentEnabled();
+                    const bool aiReady = m_settingsRepo->aiEnabled() && m_aiService && m_aiService->isModelReadyOnDisk();
+                    m_disclosureBanner->setVisible(online);
+                    m_enableOnlineBanner->setVisible(!online);
+                    m_nextPageBtn->setVisible(online);
+                    m_suggestAiBtn->setVisible(online && aiReady);
+                }
             }
         });
     }

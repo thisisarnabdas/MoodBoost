@@ -2,6 +2,7 @@
 #include "repositories/SettingsRepository.h"
 
 #include <algorithm>
+#include <exception>
 
 namespace moodboost {
 
@@ -14,10 +15,13 @@ QString SettingsRepository::getString(const QString& key, const QString& default
         return defaultValue;
     }
 
-    SQLite::Statement q(m_db.handle(), "SELECT value FROM app_settings WHERE key = ?");
-    q.bind(1, key.toStdString());
-    if (q.executeStep() && !q.getColumn(0).isNull()) {
-        return QString::fromStdString(q.getColumn(0).getString());
+    try {
+        SQLite::Statement q(m_db.handle(), "SELECT value FROM app_settings WHERE key = ?");
+        q.bind(1, key.toStdString());
+        if (q.executeStep() && !q.getColumn(0).isNull()) {
+            return QString::fromStdString(q.getColumn(0).getString());
+        }
+    } catch (const std::exception&) {
     }
     return defaultValue;
 }
@@ -65,15 +69,17 @@ void SettingsRepository::setString(const QString& key, const QString& value) {
         return;
     }
 
-    SQLite::Statement q(
-        m_db.handle(),
-        "INSERT INTO app_settings (key, value) VALUES (?, ?) "
-        "ON CONFLICT(key) DO UPDATE SET value = excluded.value");
-    q.bind(1, key.toStdString());
-    q.bind(2, value.toStdString());
-    q.exec();
-
-    emit settingChanged(key);
+    try {
+        SQLite::Statement q(
+            m_db.handle(),
+            "INSERT INTO app_settings (key, value) VALUES (?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value");
+        q.bind(1, key.toStdString());
+        q.bind(2, value.toStdString());
+        q.exec();
+        emit settingChanged(key);
+    } catch (const std::exception&) {
+    }
 }
 
 void SettingsRepository::setBool(const QString& key, bool value) {

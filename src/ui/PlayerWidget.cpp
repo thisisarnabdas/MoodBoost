@@ -126,6 +126,14 @@ PlayerWidget::~PlayerWidget()
 
 void PlayerWidget::playStream(const QUrl& url, const QString& title, bool isVideo)
 {
+    if (!m_player || !url.isValid() || url.scheme() != QLatin1String("https")) {
+        if (m_titleLabel) {
+            m_titleLabel->setText(tr("Invalid media stream URL"));
+        }
+        return;
+    }
+
+    m_player->stop();
     m_isVideo = isVideo;
     m_titleLabel->setText(title.isEmpty() ? tr("Streaming media") : title);
     m_videoWidget->setVisible(isVideo);

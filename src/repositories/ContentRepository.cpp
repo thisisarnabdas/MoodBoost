@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "repositories/ContentRepository.h"
 
-#include <QFile>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QJsonObject>
+#include <SQLiteCpp/Transaction.h>
 
 #include <cstdint>
+#include <exception>
 
 namespace moodboost {
 
@@ -19,7 +17,7 @@ CachedContentItem readCachedRow(SQLite::Statement& q) {
     item.identifier = QString::fromStdString(q.getColumn(0).getString());
     item.title = QString::fromStdString(q.getColumn(1).getString());
     item.description = q.getColumn(2).isNull() ? QString() : QString::fromStdString(q.getColumn(2).getString());
-    item.mediaType = q.getColumn(3).isNull() ? QString() : QString::fromStdString(q.getColumn(3).getString());
+    item.mediaType = q.getColumn(3).isNull() ? QStringLiteral("audio") : QString::fromStdString(q.getColumn(3).getString());
     item.category = q.getColumn(4).isNull() ? QString() : QString::fromStdString(q.getColumn(4).getString());
     item.mediaUrl = q.getColumn(5).isNull() ? QString() : QString::fromStdString(q.getColumn(5).getString());
     if (!q.getColumn(6).isNull()) {
@@ -34,45 +32,19 @@ CachedContentItem readCachedRow(SQLite::Statement& q) {
     return item;
 }
 
-} // namespace
-
-ContentRepository::ContentRepository(Database& db, QObject* parent)
-    : QObject(parent)
-    , m_db(db) {}
-
-bool ContentRepository::upsertCachedContent(CachedContentItem item) {
-    if (!m_db.isOpen() || item.identifier.trimmed().isEmpty()) {
-        return false;
-    }
-
+void bindAndExecUpsert(SQLite::Statement& q, CachedContentItem& item) {
     if (item.cachedAt == 0) {
         item.cachedAt = currentUtcMs();
     }
-
     if (item.isFavorite) {
         item.expiresAt = std::nullopt;
     } else {
         item.expiresAt = item.cachedAt + kCacheTtlMs;
     }
+    item.mediaType = ContentRepository::normalizeMediaType(item.mediaType);
 
-    SQLite::Statement q(
-        m_db.handle(),
-        "INSERT INTO cached_content "
-        "(identifier, title, description, media_type, category, media_url, runtime_sec, "
-        "license_url, is_favorite, cached_at, expires_at) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
-        "ON CONFLICT(identifier) DO UPDATE SET "
-        "title = excluded.title, "
-        "description = excluded.description, "
-        "media_type = excluded.media_type, "
-        "category = excluded.category, "
-        "media_url = excluded.media_url, "
-        "runtime_sec = excluded.runtime_sec, "
-        "license_url = excluded.license_url, "
-        "is_favorite = excluded.is_favorite, "
-        "cached_at = excluded.cached_at, "
-        "expires_at = excluded.expires_at");
-
+    q.reset();
+    q.clearBindings();
     q.bind(1, item.identifier.toStdString());
     q.bind(2, item.title.toStdString());
     q.bind(3, item.description.toStdString());
@@ -93,9 +65,84 @@ bool ContentRepository::upsertCachedContent(CachedContentItem item) {
         q.bind(11);
     }
     q.exec();
+}
 
-    emit contentCacheChanged();
-    return true;
+constexpr const char* kUpsertSql =
+    "INSERT INTO cached_content "
+    "(identifier, title, description, media_type, category, media_url, runtime_sec, "
+    "license_url, is_favorite, cached_at, expires_at) "
+    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+    "ON CONFLICT(identifier) DO UPDATE SET "
+    "title = excluded.title, "
+    "description = excluded.description, "
+    "media_type = excluded.media_type, "
+    "category = excluded.category, "
+    "media_url = excluded.media_url, "
+    "runtime_sec = excluded.runtime_sec, "
+    "license_url = excluded.license_url, "
+    "is_favorite = excluded.is_favorite, "
+    "cached_at = excluded.cached_at, "
+    "expires_at = excluded.expires_at";
+
+} // namespace
+
+ContentRepository::ContentRepository(Database& db, QObject* parent)
+    : QObject(parent)
+    , m_db(db) {}
+
+QString ContentRepository::normalizeMediaType(const QString& rawMediaType) {
+    const QString mt = rawMediaType.trimmed().toLower();
+    if (mt == QLatin1String("texts") || mt == QLatin1String("text")
+        || mt == QLatin1String("book") || mt == QLatin1String("books")
+        || mt == QLatin1String("quotes")) {
+        return QStringLiteral("texts");
+    }
+    if (mt == QLatin1String("movies") || mt == QLatin1String("movie")
+        || mt == QLatin1String("video") || mt == QLatin1String("videos")) {
+        return QStringLiteral("movies");
+    }
+    return QStringLiteral("audio");
+}
+
+bool ContentRepository::upsertCachedContent(CachedContentItem item) {
+    if (!m_db.isOpen() || item.identifier.trimmed().isEmpty()) {
+        return false;
+    }
+
+    try {
+        SQLite::Statement q(m_db.handle(), kUpsertSql);
+        bindAndExecUpsert(q, item);
+        emit contentCacheChanged();
+        return true;
+    } catch (const std::exception&) {
+        return false;
+    }
+}
+
+bool ContentRepository::upsertCachedBatch(QVector<CachedContentItem> items) {
+    if (!m_db.isOpen() || items.isEmpty()) {
+        return false;
+    }
+
+    try {
+        SQLite::Transaction txn(m_db.handle());
+        SQLite::Statement q(m_db.handle(), kUpsertSql);
+        int written = 0;
+        for (CachedContentItem& item : items) {
+            if (item.identifier.trimmed().isEmpty()) {
+                continue;
+            }
+            bindAndExecUpsert(q, item);
+            ++written;
+        }
+        txn.commit();
+        if (written > 0) {
+            emit contentCacheChanged();
+        }
+        return written > 0;
+    } catch (const std::exception&) {
+        return false;
+    }
 }
 
 bool ContentRepository::setFavorite(const QString& identifier, bool favorite) {
@@ -103,22 +150,26 @@ bool ContentRepository::setFavorite(const QString& identifier, bool favorite) {
         return false;
     }
 
-    SQLite::Statement q(
-        m_db.handle(),
-        "UPDATE cached_content SET is_favorite = ?, expires_at = ? WHERE identifier = ?");
-    q.bind(1, favorite ? 1 : 0);
-    if (favorite) {
-        q.bind(2);
-    } else {
-        q.bind(2, static_cast<int64_t>(currentUtcMs() + kCacheTtlMs));
-    }
-    q.bind(3, identifier.toStdString());
+    try {
+        SQLite::Statement q(
+            m_db.handle(),
+            "UPDATE cached_content SET is_favorite = ?, expires_at = ? WHERE identifier = ?");
+        q.bind(1, favorite ? 1 : 0);
+        if (favorite) {
+            q.bind(2);
+        } else {
+            q.bind(2, static_cast<int64_t>(currentUtcMs() + kCacheTtlMs));
+        }
+        q.bind(3, identifier.toStdString());
 
-    if (q.exec() > 0) {
-        emit contentCacheChanged();
-        return true;
+        if (q.exec() > 0) {
+            emit contentCacheChanged();
+            return true;
+        }
+        return false;
+    } catch (const std::exception&) {
+        return false;
     }
-    return false;
 }
 
 bool ContentRepository::isFavorite(const QString& identifier) const {
@@ -126,11 +177,15 @@ bool ContentRepository::isFavorite(const QString& identifier) const {
         return false;
     }
 
-    SQLite::Statement q(
-        m_db.handle(),
-        "SELECT is_favorite FROM cached_content WHERE identifier = ?");
-    q.bind(1, identifier.toStdString());
-    return q.executeStep() && q.getColumn(0).getInt() != 0;
+    try {
+        SQLite::Statement q(
+            m_db.handle(),
+            "SELECT is_favorite FROM cached_content WHERE identifier = ?");
+        q.bind(1, identifier.toStdString());
+        return q.executeStep() && q.getColumn(0).getInt() != 0;
+    } catch (const std::exception&) {
+        return false;
+    }
 }
 
 std::optional<CachedContentItem> ContentRepository::findCached(const QString& identifier) const {
@@ -138,16 +193,20 @@ std::optional<CachedContentItem> ContentRepository::findCached(const QString& id
         return std::nullopt;
     }
 
-    SQLite::Statement q(
-        m_db.handle(),
-        "SELECT identifier, title, description, media_type, category, media_url, "
-        "runtime_sec, license_url, is_favorite, cached_at, expires_at "
-        "FROM cached_content WHERE identifier = ?");
-    q.bind(1, identifier.toStdString());
-    if (q.executeStep()) {
-        return readCachedRow(q);
+    try {
+        SQLite::Statement q(
+            m_db.handle(),
+            "SELECT identifier, title, description, media_type, category, media_url, "
+            "runtime_sec, license_url, is_favorite, cached_at, expires_at "
+            "FROM cached_content WHERE identifier = ?");
+        q.bind(1, identifier.toStdString());
+        if (q.executeStep()) {
+            return readCachedRow(q);
+        }
+        return std::nullopt;
+    } catch (const std::exception&) {
+        return std::nullopt;
     }
-    return std::nullopt;
 }
 
 QVector<CachedContentItem> ContentRepository::fetchAllCached(bool favoritesOnly) const {
@@ -155,20 +214,24 @@ QVector<CachedContentItem> ContentRepository::fetchAllCached(bool favoritesOnly)
         return {};
     }
 
-    const char* sql = favoritesOnly
-        ? "SELECT identifier, title, description, media_type, category, media_url, "
-          "runtime_sec, license_url, is_favorite, cached_at, expires_at "
-          "FROM cached_content WHERE is_favorite = 1 ORDER BY cached_at DESC"
-        : "SELECT identifier, title, description, media_type, category, media_url, "
-          "runtime_sec, license_url, is_favorite, cached_at, expires_at "
-          "FROM cached_content ORDER BY is_favorite DESC, cached_at DESC";
+    try {
+        const char* sql = favoritesOnly
+            ? "SELECT identifier, title, description, media_type, category, media_url, "
+              "runtime_sec, license_url, is_favorite, cached_at, expires_at "
+              "FROM cached_content WHERE is_favorite = 1 ORDER BY cached_at DESC"
+            : "SELECT identifier, title, description, media_type, category, media_url, "
+              "runtime_sec, license_url, is_favorite, cached_at, expires_at "
+              "FROM cached_content ORDER BY is_favorite DESC, cached_at DESC";
 
-    SQLite::Statement q(m_db.handle(), sql);
-    QVector<CachedContentItem> items;
-    while (q.executeStep()) {
-        items.append(readCachedRow(q));
+        SQLite::Statement q(m_db.handle(), sql);
+        QVector<CachedContentItem> items;
+        while (q.executeStep()) {
+            items.append(readCachedRow(q));
+        }
+        return items;
+    } catch (const std::exception&) {
+        return {};
     }
-    return items;
 }
 
 int ContentRepository::purgeExpired(qint64 nowUtcMs) {
@@ -176,50 +239,59 @@ int ContentRepository::purgeExpired(qint64 nowUtcMs) {
         return 0;
     }
 
-    SQLite::Statement q(
-        m_db.handle(),
-        "DELETE FROM cached_content "
-        "WHERE is_favorite = 0 AND expires_at IS NOT NULL AND expires_at <= ?");
-    q.bind(1, static_cast<int64_t>(nowUtcMs));
+    try {
+        SQLite::Statement q(
+            m_db.handle(),
+            "DELETE FROM cached_content "
+            "WHERE is_favorite = 0 AND expires_at IS NOT NULL AND expires_at <= ?");
+        q.bind(1, static_cast<int64_t>(nowUtcMs));
 
-    const int removed = q.exec();
-    if (removed > 0) {
-        emit contentCacheChanged();
+        const int removed = q.exec();
+        if (removed > 0) {
+            emit contentCacheChanged();
+        }
+        return removed;
+    } catch (const std::exception&) {
+        return 0;
     }
-    return removed;
 }
 
-void ContentRepository::recordView(const QString& source, const QString& contentRef, qint64 viewedAtMs) {
-    if (!m_db.isOpen() || source.isEmpty() || contentRef.isEmpty()) {
+void ContentRepository::recordView(const QString& /*source*/, const QString& contentRef, qint64 viewedAtMs) {
+    if (!m_db.isOpen() || contentRef.isEmpty()) {
         return;
     }
 
-    SQLite::Statement q(
-        m_db.handle(),
-        "INSERT INTO content_history (source, content_ref, viewed_at) VALUES (?, ?, ?)");
-    q.bind(1, source.toStdString());
-    q.bind(2, contentRef.toStdString());
-    q.bind(3, static_cast<int64_t>(viewedAtMs));
-    q.exec();
+    try {
+        SQLite::Statement q(
+            m_db.handle(),
+            "INSERT INTO content_history (source, content_ref, viewed_at) VALUES ('ia', ?, ?)");
+        q.bind(1, contentRef.toStdString());
+        q.bind(2, static_cast<int64_t>(viewedAtMs));
+        q.exec();
+    } catch (const std::exception&) {
+    }
 }
 
-QSet<QString> ContentRepository::recentlyViewedRefs(const QString& source, int days, qint64 nowUtcMs) const {
-    if (!m_db.isOpen() || source.isEmpty() || days <= 0) {
+QSet<QString> ContentRepository::recentlyViewedRefs(const QString& /*source*/, int days, qint64 nowUtcMs) const {
+    if (!m_db.isOpen() || days <= 0) {
         return {};
     }
 
-    const qint64 cutoffMs = nowUtcMs - static_cast<qint64>(days) * 24LL * 3600LL * 1000LL;
-    SQLite::Statement q(
-        m_db.handle(),
-        "SELECT DISTINCT content_ref FROM content_history WHERE source = ? AND viewed_at >= ?");
-    q.bind(1, source.toStdString());
-    q.bind(2, static_cast<int64_t>(cutoffMs));
+    try {
+        const qint64 cutoffMs = nowUtcMs - static_cast<qint64>(days) * 24LL * 3600LL * 1000LL;
+        SQLite::Statement q(
+            m_db.handle(),
+            "SELECT DISTINCT content_ref FROM content_history WHERE source = 'ia' AND viewed_at >= ?");
+        q.bind(1, static_cast<int64_t>(cutoffMs));
 
-    QSet<QString> refs;
-    while (q.executeStep()) {
-        refs.insert(QString::fromStdString(q.getColumn(0).getString()));
+        QSet<QString> refs;
+        while (q.executeStep()) {
+            refs.insert(QString::fromStdString(q.getColumn(0).getString()));
+        }
+        return refs;
+    } catch (const std::exception&) {
+        return {};
     }
-    return refs;
 }
 
 } // namespace moodboost

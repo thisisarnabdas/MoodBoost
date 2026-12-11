@@ -117,6 +117,7 @@ private:
     QNetworkAccessManager m_nam;
     QQueue<PendingRequest> m_queue;
     QSet<QNetworkReply*> m_inFlight;
+    quint64 m_latestSearchSeq = 0;
 };
 
 } // namespace moodboost

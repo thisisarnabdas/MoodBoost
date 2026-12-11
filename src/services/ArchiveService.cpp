@@ -524,8 +524,12 @@ void ArchiveService::search(const QString& userOrCategoryTerms,
         terms = fixedQueryForCategory(categoryTag);
     }
 
+    const quint64 seq = ++m_latestSearchSeq;
     const QUrl url = buildSearchUrl(terms, page, 24, mediaTypeFilter);
-    enqueueGet(url, [this, categoryTag](QNetworkReply* reply) {
+    enqueueGet(url, [this, categoryTag, seq](QNetworkReply* reply) {
+        if (seq != m_latestSearchSeq) {
+            return;
+        }
         if (reply->error() != QNetworkReply::NoError) {
             emit searchFailed(reply->errorString());
             return;
