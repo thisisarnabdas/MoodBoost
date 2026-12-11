@@ -18,6 +18,27 @@ namespace {
 
 constexpr int kAiAffirmationTimeoutMs = 10000;
 
+QString stripSurroundingQuotes(QString text) {
+    text = text.trimmed();
+    auto isQuoteChar = [](QChar ch) {
+        return ch == QLatin1Char('"') || ch == QLatin1Char('\'')
+               || ch == QChar(0x201C) || ch == QChar(0x201D)
+               || ch == QChar(0x2018) || ch == QChar(0x2019);
+    };
+    while (text.size() >= 2 && isQuoteChar(text.front()) && isQuoteChar(text.back())) {
+        text = text.mid(1, text.size() - 2).trimmed();
+    }
+    while (!text.isEmpty() && isQuoteChar(text.front())) {
+        text.remove(0, 1);
+        text = text.trimmed();
+    }
+    while (!text.isEmpty() && isQuoteChar(text.back())) {
+        text.chop(1);
+        text = text.trimmed();
+    }
+    return text;
+}
+
 } // namespace
 
 AffirmationService::AffirmationService(QObject* parent)
@@ -139,7 +160,7 @@ void AffirmationService::requestAffirmation(const QString& latestMoodKey, bool p
                                   return;
                               }
                               cleanup();
-                              const QString trimmed = text.trimmed();
+                              const QString trimmed = stripSurroundingQuotes(text);
                               if (trimmed.isEmpty()) {
                                   emit affirmationReady(dailyCuratedAffirmation(latestMoodKey), false);
                               } else {
