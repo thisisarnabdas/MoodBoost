@@ -4,6 +4,7 @@
 #include <QDateTime>
 #include <QFile>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QListWidgetItem>
@@ -69,7 +70,8 @@ GratitudeJournalWidget::GratitudeJournalWidget(GratitudeRepository* repo,
     auto* saveBtn = new QPushButton(tr("Save Entry"), this);
     saveBtn->setProperty("primary", true);
 
-    m_reflectBtn = new QPushButton(tr("Reflect ✨"), this);
+    m_reflectBtn = new QPushButton(QIcon(QStringLiteral(":/icons/ui/sparkle.svg")), tr("Reflect"), this);
+    m_reflectBtn->setIconSize(QSize(16, 16));
     m_reflectBtn->setToolTip(tr("Ask your local AI companion for a gentle reflection on this entry"));
     m_reflectBtn->setVisible(m_settingsRepo && m_settingsRepo->aiEnabled());
 
@@ -152,7 +154,7 @@ GratitudeJournalWidget::GratitudeJournalWidget(GratitudeRepository* repo,
                     }
                     m_pendingAiReqId = 0;
                     m_reflectBtn->setEnabled(true);
-                    m_reflectBtn->setText(tr("Reflect ✨"));
+                    m_reflectBtn->setText(tr("Reflect"));
 
                     if (crisisDetected) {
                         emit supportResourcesRequested();
@@ -177,7 +179,7 @@ GratitudeJournalWidget::GratitudeJournalWidget(GratitudeRepository* repo,
                     }
                     m_pendingAiReqId = 0;
                     m_reflectBtn->setEnabled(true);
-                    m_reflectBtn->setText(tr("Reflect ✨"));
+                    m_reflectBtn->setText(tr("Reflect"));
 
                     m_latestReflectionText.clear();
                     m_reflectionLabel->setText(tr("Unable to reflect right now: %1").arg(errorMessage));
@@ -209,7 +211,7 @@ void GratitudeJournalWidget::reloadHistory() {
                                    e.prompt,
                                    e.response);
         if (!e.reflection.trimmed().isEmpty()) {
-            summary += QStringLiteral("\n✨ Reflection: %1").arg(e.reflection.trimmed());
+            summary += QStringLiteral("\nReflection: %1").arg(e.reflection.trimmed());
         }
         auto* item = new QListWidgetItem(summary, m_historyList);
         item->setData(Qt::UserRole, e.id);
@@ -231,7 +233,7 @@ void GratitudeJournalWidget::clearForLock() {
     }
     if (m_reflectBtn) {
         m_reflectBtn->setEnabled(true);
-        m_reflectBtn->setText(tr("Reflect ✨"));
+        m_reflectBtn->setText(tr("Reflect"));
     }
     if (m_historyList) {
         m_historyList->clear();
@@ -301,7 +303,7 @@ void GratitudeJournalWidget::requestReflection() {
     m_pendingAiReqId = m_aiService->requestReflection(noteText, QStringLiteral("gratitude"));
     if (m_pendingAiReqId == 0) {
         m_reflectBtn->setEnabled(true);
-        m_reflectBtn->setText(tr("Reflect ✨"));
+        m_reflectBtn->setText(tr("Reflect"));
     }
 }
 

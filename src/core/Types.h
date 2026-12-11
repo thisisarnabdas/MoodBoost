@@ -21,22 +21,23 @@ struct MoodDefinition {
     int valence = 0;
     bool primary = false;
     QString affirmationGroup;
+    QString iconPath;
 };
 
 inline const QVector<MoodDefinition>& allMoodDefinitions() {
     static const QVector<MoodDefinition> defs = {
-        {QStringLiteral("happy"),    QStringLiteral("Happy"),    QStringLiteral("😊"),  2, true,  QStringLiteral("positive")},
-        {QStringLiteral("sad"),      QStringLiteral("Sad"),      QStringLiteral("😢"), -2, true,  QStringLiteral("comfort")},
-        {QStringLiteral("angry"),    QStringLiteral("Angry"),    QStringLiteral("😠"), -2, true,  QStringLiteral("release")},
-        {QStringLiteral("tired"),    QStringLiteral("Tired"),    QStringLiteral("😴"), -1, true,  QStringLiteral("energy")},
-        {QStringLiteral("anxious"),  QStringLiteral("Anxious"),  QStringLiteral("😰"), -2, true,  QStringLiteral("grounding")},
-        {QStringLiteral("calm"),     QStringLiteral("Calm"),     QStringLiteral("😌"),  1, false, QStringLiteral("positive")},
-        {QStringLiteral("grateful"), QStringLiteral("Grateful"), QStringLiteral("🙏"),  2, false, QStringLiteral("positive")},
-        {QStringLiteral("excited"),  QStringLiteral("Excited"),  QStringLiteral("🤩"),  2, false, QStringLiteral("positive")},
-        {QStringLiteral("neutral"),  QStringLiteral("Neutral"),  QStringLiteral("😐"),  0, false, QStringLiteral("balance")},
-        {QStringLiteral("bored"),    QStringLiteral("Bored"),    QStringLiteral("😑"), -1, false, QStringLiteral("energy")},
-        {QStringLiteral("stressed"), QStringLiteral("Stressed"), QStringLiteral("😫"), -2, false, QStringLiteral("grounding")},
-        {QStringLiteral("lonely"),   QStringLiteral("Lonely"),   QStringLiteral("🥺"), -2, false, QStringLiteral("comfort")},
+        {QStringLiteral("happy"),    QStringLiteral("Happy"),    QStringLiteral("😊"),  2, true,  QStringLiteral("positive"),  QStringLiteral(":/icons/moods/happy.svg")},
+        {QStringLiteral("sad"),      QStringLiteral("Sad"),      QStringLiteral("😢"), -2, true,  QStringLiteral("comfort"),   QStringLiteral(":/icons/moods/sad.svg")},
+        {QStringLiteral("angry"),    QStringLiteral("Angry"),    QStringLiteral("😠"), -2, true,  QStringLiteral("release"),   QStringLiteral(":/icons/moods/angry.svg")},
+        {QStringLiteral("tired"),    QStringLiteral("Tired"),    QStringLiteral("😴"), -1, true,  QStringLiteral("energy"),    QStringLiteral(":/icons/moods/tired.svg")},
+        {QStringLiteral("anxious"),  QStringLiteral("Anxious"),  QStringLiteral("😰"), -2, true,  QStringLiteral("grounding"), QStringLiteral(":/icons/moods/anxious.svg")},
+        {QStringLiteral("calm"),     QStringLiteral("Calm"),     QStringLiteral("😌"),  1, false, QStringLiteral("positive"),  QStringLiteral(":/icons/moods/calm.svg")},
+        {QStringLiteral("grateful"), QStringLiteral("Grateful"), QStringLiteral("🙏"),  2, false, QStringLiteral("positive"),  QStringLiteral(":/icons/moods/grateful.svg")},
+        {QStringLiteral("excited"),  QStringLiteral("Excited"),  QStringLiteral("🤩"),  2, false, QStringLiteral("positive"),  QStringLiteral(":/icons/moods/excited.svg")},
+        {QStringLiteral("neutral"),  QStringLiteral("Neutral"),  QStringLiteral("😐"),  0, false, QStringLiteral("balance"),   QStringLiteral(":/icons/moods/neutral.svg")},
+        {QStringLiteral("bored"),    QStringLiteral("Bored"),    QStringLiteral("😑"), -1, false, QStringLiteral("energy"),    QStringLiteral(":/icons/moods/bored.svg")},
+        {QStringLiteral("stressed"), QStringLiteral("Stressed"), QStringLiteral("😫"), -2, false, QStringLiteral("grounding"), QStringLiteral(":/icons/moods/stressed.svg")},
+        {QStringLiteral("lonely"),   QStringLiteral("Lonely"),   QStringLiteral("🥺"), -2, false, QStringLiteral("comfort"),   QStringLiteral(":/icons/moods/lonely.svg")},
     };
     return defs;
 }

@@ -103,7 +103,7 @@ protected:
             p.setFont(f);
 
             const QString msg = m_owner->m_gameOver
-                ? tr("Game Over — Score: %1\nPress Reset or Enter to Play Again").arg(m_owner->m_score)
+                ? tr("Game Over (Score: %1)\nPress Reset or Enter to Play Again").arg(m_owner->m_score)
                 : tr("Paused\nPress Start or Arrow / WASD Keys");
             p.drawText(QRect(ox, oy, boardW, boardH), Qt::AlignCenter, msg);
         }

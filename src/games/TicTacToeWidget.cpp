@@ -229,7 +229,7 @@ void TicTacToeWidget::onCellClicked(int idx) {
         const QString variant = difficultyVariantKey(diff);
 
         if (status == 1) {
-            m_statusLabel->setText(tr("You win! 🎉"));
+            m_statusLabel->setText(tr("You win!"));
             if (m_audio) {
                 m_audio->play(QStringLiteral("win"));
             }

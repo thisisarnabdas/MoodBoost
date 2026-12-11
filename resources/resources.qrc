@@ -31,6 +31,34 @@
         <file>icons/tasks.svg</file>
         <file>icons/theme.svg</file>
 
+        <file>icons/moods/angry.svg</file>
+        <file>icons/moods/anxious.svg</file>
+        <file>icons/moods/bored.svg</file>
+        <file>icons/moods/calm.svg</file>
+        <file>icons/moods/excited.svg</file>
+        <file>icons/moods/grateful.svg</file>
+        <file>icons/moods/happy.svg</file>
+        <file>icons/moods/lonely.svg</file>
+        <file>icons/moods/neutral.svg</file>
+        <file>icons/moods/sad.svg</file>
+        <file>icons/moods/stressed.svg</file>
+        <file>icons/moods/tired.svg</file>
+
+        <file>icons/ui/breathing.svg</file>
+        <file>icons/ui/game2048.svg</file>
+        <file>icons/ui/gratitude.svg</file>
+        <file>icons/ui/memory.svg</file>
+        <file>icons/ui/minesweeper.svg</file>
+        <file>icons/ui/snake.svg</file>
+        <file>icons/ui/sound_off.svg</file>
+        <file>icons/ui/sound_on.svg</file>
+        <file>icons/ui/sparkle.svg</file>
+        <file>icons/ui/star_empty.svg</file>
+        <file>icons/ui/star_filled.svg</file>
+        <file>icons/ui/tetris.svg</file>
+        <file>icons/ui/tictactoe.svg</file>
+        <file>icons/ui/trophy.svg</file>
+
         <file>sounds/chime.wav</file>
         <file>sounds/clear.wav</file>
         <file>sounds/click.wav</file>

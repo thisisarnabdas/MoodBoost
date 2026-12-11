@@ -60,7 +60,7 @@ void ModelManager::loadManifest() {
     if (m_profiles.isEmpty()) {
         m_profiles.append({
             QStringLiteral("standard"),
-            QStringLiteral("Standard — SmolLM3-3B (Q4_K_M)"),
+            QStringLiteral("Standard (SmolLM3-3B, richer replies)"),
             QStringLiteral("ggml-org/SmolLM3-3B-GGUF"),
             QStringLiteral("SmolLM3-Q4_K_M.gguf"),
             QUrl(QStringLiteral("https://huggingface.co/ggml-org/SmolLM3-3B-GGUF/resolve/main/SmolLM3-Q4_K_M.gguf")),
@@ -73,7 +73,7 @@ void ModelManager::loadManifest() {
         });
         m_profiles.append({
             QStringLiteral("lite"),
-            QStringLiteral("Lite — SmolLM2-1.7B-Instruct (Q4_K_M)"),
+            QStringLiteral("Lite (SmolLM2-1.7B, faster and lighter)"),
             QStringLiteral("HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF"),
             QStringLiteral("smollm2-1.7b-instruct-q4_k_m.gguf"),
             QUrl(QStringLiteral("https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF/resolve/main/smollm2-1.7b-instruct-q4_k_m.gguf")),

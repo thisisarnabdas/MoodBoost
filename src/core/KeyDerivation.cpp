@@ -119,7 +119,7 @@ int KeyDerivation::evaluatePassphraseStrength(const QString& passphrase, QString
     const int classes = (hasLower ? 1 : 0) + (hasUpper ? 1 : 0) + (hasDigit ? 1 : 0) + (hasSymbol ? 1 : 0);
 
     if (len < 10) {
-        if (feedbackOut) *feedbackOut = QStringLiteral("Too short — minimum 10 characters required.");
+        if (feedbackOut) *feedbackOut = QStringLiteral("Too short. Minimum 10 characters required.");
         return std::min(35, len * 3);
     }
 
@@ -127,9 +127,9 @@ int KeyDerivation::evaluatePassphraseStrength(const QString& passphrase, QString
     score = std::clamp(score, 0, 100);
 
     if (feedbackOut) {
-        if (score >= 80) *feedbackOut = QStringLiteral("Strong passphrase.");
-        else if (score >= 60) *feedbackOut = QStringLiteral("Good passphrase — longer phrases increase strength.");
-        else *feedbackOut = QStringLiteral("Acceptable length — mix character types or words for extra strength.");
+        if (score >= 80) *feedbackOut = QStringLiteral("Strong password.");
+        else if (score >= 60) *feedbackOut = QStringLiteral("Good password. Longer phrases make it even stronger.");
+        else *feedbackOut = QStringLiteral("Acceptable length. Mix words, numbers, or symbols for extra strength.");
     }
     return score;
 }

@@ -213,6 +213,7 @@ HomeWidget::HomeWidget(MoodRepository* moodRepo,
 
     m_recentMilestonesList = new QListWidget(streakCard);
     m_recentMilestonesList->setProperty("embedded", true);
+    m_recentMilestonesList->setIconSize(QSize(18, 18));
     m_recentMilestonesList->setSelectionMode(QAbstractItemView::NoSelection);
     m_recentMilestonesList->setFocusPolicy(Qt::NoFocus);
     m_recentMilestonesList->setFixedHeight(78);
@@ -279,7 +280,9 @@ HomeWidget::HomeWidget(MoodRepository* moodRepo,
     int secondaryIdx = 0;
     for (int i = 0; i < defs.size(); ++i) {
         const auto& d = defs[i];
-        auto* btn = new QPushButton(QStringLiteral("%1  %2").arg(d.emoji, d.label), moodCard);
+        auto* btn = new QPushButton(d.label, moodCard);
+        btn->setIcon(QIcon(d.iconPath));
+        btn->setIconSize(QSize(20, 20));
         btn->setCheckable(true);
         btn->setProperty("mood", true);
         btn->setProperty("moodKey", d.key);
@@ -484,7 +487,7 @@ HomeWidget::HomeWidget(MoodRepository* moodRepo,
                     m_moodSuggestionsList->clear();
                     m_suggestedItems.clear();
                     m_suggestionsStatusLabel->setText(
-                        tr("Offline — connect to the internet for live mood-based books, songs & media from archive.org (%1).")
+                        tr("You appear to be offline. Connect to the internet for live mood-based books, songs, and videos (%1).")
                             .arg(errorMessage));
                 });
 
@@ -554,7 +557,7 @@ void HomeWidget::refreshDashboard()
         const int count = qMin(5, unlocked.size());
         for (int i = 0; i < count; ++i) {
             const auto def = AchievementRepository::definitionFor(unlocked[i].achievementId);
-            m_recentMilestonesList->addItem(QStringLiteral("%1  %2").arg(def.badgeEmoji, def.title));
+            new QListWidgetItem(QIcon(QStringLiteral(":/icons/ui/trophy.svg")), def.title, m_recentMilestonesList);
         }
         if (count == 0) {
             m_recentMilestonesList->addItem(tr("Log moods and play activities to unlock milestones."));
@@ -562,7 +565,7 @@ void HomeWidget::refreshDashboard()
     }
 
     if (const auto def = findMoodDefinition(latestKey)) {
-        m_suggestionsMoodBadge->setText(tr("Based on: %1 %2").arg(def->emoji, def->label));
+        m_suggestionsMoodBadge->setText(tr("Based on: %1").arg(def->label));
     } else {
         m_suggestionsMoodBadge->setText(tr("General wellness"));
     }

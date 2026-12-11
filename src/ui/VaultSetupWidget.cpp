@@ -71,7 +71,7 @@ VaultSetupWidget::VaultSetupWidget(VaultService* vaultService, QWidget* parent)
     auto* warnLayout = new QVBoxLayout(warningBanner);
     warnLayout->setContentsMargins(12, 8, 12, 8);
     auto* warnLbl = new QLabel(
-        tr("There is no password recovery — losing your master password permanently locks your vault. Keep an encrypted backup."),
+        tr("There is no password recovery. Losing your master password permanently locks your vault, so please keep an encrypted backup."),
         warningBanner);
     warnLbl->setWordWrap(true);
     warnLayout->addWidget(warnLbl);
@@ -198,7 +198,7 @@ void VaultSetupWidget::onPassphraseChanged()
 
     const QString p2 = m_confirmInput->currentText();
     if (!p2.isEmpty() && p1 != p2) {
-        m_strengthLabel->setText(tr("%1 — Passwords do not match yet.").arg(feedback));
+        m_strengthLabel->setText(tr("%1 Passwords do not match yet.").arg(feedback));
     } else {
         m_strengthLabel->setText(feedback);
     }

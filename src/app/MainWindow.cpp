@@ -709,7 +709,7 @@ void MainWindow::onVaultReady()
                                ? QFileInfo(m_vaultService->databaseFilePath()).fileName()
                                : QStringLiteral("moodboost.db");
     setWindowTitle(tr("%1 - MoodBoost").arg(dbName));
-    statusBar()->showMessage(tr("Vault unlocked — AES-256 SQLCipher"));
+    statusBar()->showMessage(tr("Vault unlocked (Encrypted)"));
 }
 
 void MainWindow::buildMainContainer()
@@ -1075,14 +1075,17 @@ void MainWindow::onOpenAboutDialog()
         this,
         tr("About MoodBoost"),
         tr("<h3>MoodBoost 2.0.0</h3>"
-           "<p>Private, encrypted offline-first mood tracker, wellness library, task manager, and optional local AI companion.</p>"
-           "<p><b>License:</b> GNU General Public License v3.0 or later (GPL-3.0-or-later).</p>"
-           "<p><b>Third-Party Notices:</b><br>"
+           "<p>Your private, encrypted desktop wellness companion with a mood journal, Internet Archive library, "
+           "mindfulness tools, relaxing offline games, an optional on-device AI companion, and optional anonymous Tor community chat.</p>"
+           "<p><b>Copyright:</b> Copyright (C) 2026 Arnab Das.<br>"
+           "<b>License:</b> GNU General Public License v3.0 or later (GPL-3.0-or-later).</p>"
+           "<p><b>Third-Party Open-Source Components:</b><br>"
            "• Qt 6 (LGPLv3 / GPLv3)<br>"
            "• SQLCipher &amp; SQLiteCpp (BSD / MIT)<br>"
            "• Botan Cryptography Library (BSD-2-Clause)<br>"
            "• llama.cpp / GGML (MIT)<br>"
-           "• Optional online media via archive.org</p>"));
+           "• Tor Expert Bundle (BSD-3-Clause)<br>"
+           "• Free books, audio &amp; media via Internet Archive (archive.org)</p>"));
 }
 
 void MainWindow::showTransientBanner(const QString& message)

@@ -14,6 +14,7 @@
 #include <QFrame>
 #include <QGridLayout>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QLabel>
 #include <QListWidgetItem>
 #include <QPushButton>
@@ -27,22 +28,36 @@ namespace {
 
 struct ToolMeta {
     int stackIndex;
-    QString emoji;
+    QString iconPath;
     QString title;
     QString subtitle;
 };
 
 QVector<ToolMeta> allToolsMeta() {
     return {
-        {1, QStringLiteral("🌬️"), QObject::tr("Breathing Exercise"), QObject::tr("Guided Box (4-4-4-4) & 4-7-8 calm breathwork")},
-        {2, QStringLiteral("🙏"), QObject::tr("Gratitude Journal"),  QObject::tr("Daily prompts, mindful reflection, and history")},
-        {3, QStringLiteral("🃏"), QObject::tr("Memory Match"),       QObject::tr("Soothing 4×4 card matching puzzle")},
-        {4, QStringLiteral("🔢"), QObject::tr("2048"),               QObject::tr("Calm sliding tile puzzle with undo")},
-        {5, QStringLiteral("🐍"), QObject::tr("Snake"),              QObject::tr("Classic arcade focus adapted to your mood")},
-        {6, QStringLiteral("❌"), QObject::tr("Tic-Tac-Toe"),        QObject::tr("Easy, Medium, or unbeatable Hard AI")},
-        {7, QStringLiteral("💣"), QObject::tr("Minesweeper"),        QObject::tr("Logic grid with guaranteed safe first click")},
-        {8, QStringLiteral("🧱"), QObject::tr("Tetris"),             QObject::tr("Mindful block stacking with SRS rotation")}
+        {1, QStringLiteral(":/icons/ui/breathing.svg"),   QObject::tr("Breathing Exercise"), QObject::tr("Guided Box (4-4-4-4) and 4-7-8 calm breathing")},
+        {2, QStringLiteral(":/icons/ui/gratitude.svg"),   QObject::tr("Gratitude Journal"),  QObject::tr("Daily prompts, gentle reflection, and history")},
+        {3, QStringLiteral(":/icons/ui/memory.svg"),      QObject::tr("Memory Match"),       QObject::tr("Relaxing 4x4 card matching puzzle")},
+        {4, QStringLiteral(":/icons/ui/game2048.svg"),    QObject::tr("2048"),               QObject::tr("Calm sliding tile puzzle with undo")},
+        {5, QStringLiteral(":/icons/ui/snake.svg"),       QObject::tr("Snake"),              QObject::tr("Classic focus game paced to your mood")},
+        {6, QStringLiteral(":/icons/ui/tictactoe.svg"),   QObject::tr("Tic-Tac-Toe"),        QObject::tr("Easy, Medium, or Hard computer opponent")},
+        {7, QStringLiteral(":/icons/ui/minesweeper.svg"), QObject::tr("Minesweeper"),        QObject::tr("Logic grid with a guaranteed safe first click")},
+        {8, QStringLiteral(":/icons/ui/tetris.svg"),      QObject::tr("Tetris"),             QObject::tr("Mindful block stacking puzzle")}
     };
+}
+
+QHBoxLayout* buildToolCardHeader(const QString& iconPath, const QString& title, QWidget* parent) {
+    auto* row = new QHBoxLayout();
+    row->setContentsMargins(0, 0, 0, 0);
+    row->setSpacing(10);
+    auto* iconLbl = new QLabel(parent);
+    iconLbl->setPixmap(QIcon(iconPath).pixmap(28, 28));
+    iconLbl->setFixedSize(28, 28);
+    row->addWidget(iconLbl);
+    auto* head = new QLabel(title, parent);
+    head->setProperty("role", QStringLiteral("cardTitle"));
+    row->addWidget(head, 1);
+    return row;
 }
 
 } // namespace
@@ -78,12 +93,15 @@ GamesWidget::GamesWidget(MoodRepository* moodRepo,
     subLabel->setProperty("role", QStringLiteral("muted"));
     headerCol->addWidget(subLabel);
 
-    auto* muteBtn = new QPushButton(tr("🔊 Sound On"), this);
+    auto* muteBtn = new QPushButton(QIcon(QStringLiteral(":/icons/ui/sound_on.svg")), tr("Sound On"), this);
+    muteBtn->setIconSize(QSize(18, 18));
     muteBtn->setCheckable(true);
     muteBtn->setCursor(Qt::PointingHandCursor);
     connect(muteBtn, &QPushButton::toggled, this, [this, muteBtn](bool muted) {
         m_audio->setMuted(muted);
-        muteBtn->setText(muted ? tr("🔇 Muted") : tr("🔊 Sound On"));
+        muteBtn->setIcon(QIcon(muted ? QStringLiteral(":/icons/ui/sound_off.svg")
+                                     : QStringLiteral(":/icons/ui/sound_on.svg")));
+        muteBtn->setText(muted ? tr("Muted") : tr("Sound On"));
     });
 
     headerRow->addLayout(headerCol, 1);
@@ -129,8 +147,7 @@ GamesWidget::GamesWidget(MoodRepository* moodRepo,
         cl->setContentsMargins(20, 18, 20, 18);
         cl->setSpacing(8);
 
-        auto* head = new QLabel(QStringLiteral("%1  %2").arg(meta.emoji, meta.title), card);
-        head->setProperty("role", QStringLiteral("cardTitle"));
+        cl->addLayout(buildToolCardHeader(meta.iconPath, meta.title, card));
 
         auto* sub = new QLabel(meta.subtitle, card);
         sub->setProperty("role", QStringLiteral("muted"));
@@ -143,7 +160,6 @@ GamesWidget::GamesWidget(MoodRepository* moodRepo,
             openToolByIndex(idx);
         });
 
-        cl->addWidget(head);
         cl->addWidget(sub, 1);
         cl->addSpacing(4);
         cl->addWidget(openBtn, 0, Qt::AlignLeft);
@@ -350,7 +366,7 @@ void GamesWidget::rebuildRecommendedTab() {
         if (auto latest = m_moodRepo->latest()) {
             moodKey = latest->moodKey;
             if (auto def = findMoodDefinition(moodKey)) {
-                moodLabel = QStringLiteral("%1 %2").arg(def->emoji, def->label);
+                moodLabel = def->label;
             }
         }
     }
@@ -365,9 +381,9 @@ void GamesWidget::rebuildRecommendedTab() {
 
     QString bannerMsg = tr("Tailored suggestions for %1").arg(moodLabel);
     if (tuning.calmPalette) {
-        bannerMsg += tr(" — Calm Palette & -20% gentler game speed active.");
+        bannerMsg += tr(" (Calm colors and gentler game pace active.)");
     } else if (tuning.speedMultiplier > 1.05) {
-        bannerMsg += tr(" — +15% energized game pacing active.");
+        bannerMsg += tr(" (Upbeat game pace active.)");
     }
     auto* bannerLbl = new QLabel(bannerMsg, banner);
     bannerLbl->setWordWrap(true);
@@ -413,8 +429,7 @@ void GamesWidget::rebuildRecommendedTab() {
         cl->setContentsMargins(20, 18, 20, 18);
         cl->setSpacing(8);
 
-        auto* head = new QLabel(QStringLiteral("%1  %2").arg(found->emoji, found->title), card);
-        head->setProperty("role", QStringLiteral("cardTitle"));
+        cl->addLayout(buildToolCardHeader(found->iconPath, found->title, card));
 
         auto* sub = new QLabel(found->subtitle, card);
         sub->setProperty("role", QStringLiteral("muted"));
@@ -427,7 +442,6 @@ void GamesWidget::rebuildRecommendedTab() {
             openToolByIndex(targetIdx);
         });
 
-        cl->addWidget(head);
         cl->addWidget(sub, 1);
         cl->addSpacing(4);
         cl->addWidget(launchBtn, 0, Qt::AlignLeft);
@@ -443,6 +457,7 @@ void GamesWidget::rebuildAchievementsTab() {
         return;
     }
     m_achievementsList->clear();
+    m_achievementsList->setIconSize(QSize(24, 24));
 
     QMap<QString, qint64> unlockedMap;
     if (m_achievementRepo) {
@@ -458,13 +473,17 @@ void GamesWidget::rebuildAchievementsTab() {
         QString text;
         if (isUnlocked) {
             const QDateTime dt = QDateTime::fromMSecsSinceEpoch(unlockedMap.value(def.id));
-            text = QStringLiteral("%1  %2 — %3\nUnlocked %4")
-                       .arg(def.badgeEmoji, def.title, def.description, dt.toString(QStringLiteral("yyyy-MM-dd")));
+            text = QStringLiteral("%1: %2\nUnlocked %3")
+                       .arg(def.title, def.description, dt.toString(QStringLiteral("yyyy-MM-dd")));
         } else {
-            text = QStringLiteral("🔒  %1 — %2\nLocked")
+            text = QStringLiteral("%1: %2\nLocked")
                        .arg(def.title, def.description);
         }
-        auto* item = new QListWidgetItem(text, m_achievementsList);
+        auto* item = new QListWidgetItem(
+            QIcon(isUnlocked ? QStringLiteral(":/icons/ui/trophy.svg")
+                             : QStringLiteral(":/icons/lock.svg")),
+            text,
+            m_achievementsList);
         if (!isUnlocked) {
             item->setForeground(palette().color(QPalette::Disabled, QPalette::Text));
         }

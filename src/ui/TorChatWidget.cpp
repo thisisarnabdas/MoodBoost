@@ -210,7 +210,7 @@ TorChatWidget::TorChatWidget(SettingsRepository* settingsRepo,
     headerCol->addWidget(pageTitle);
 
     auto* pageSub = new QLabel(
-        tr("Fixed community room %1 — auto-joined anonymously over Tor (.onion) with zero clearnet fallback.")
+        tr("Shared community room %1. Connects anonymously over Tor with no sign-up required.")
             .arg(TorChatService::fixedChannel()),
         this);
     pageSub->setProperty("role", QStringLiteral("muted"));
@@ -224,7 +224,7 @@ TorChatWidget::TorChatWidget(SettingsRepository* settingsRepo,
     auto* ibLayout = new QHBoxLayout(infoBanner);
     ibLayout->setContentsMargins(14, 8, 14, 8);
     auto* ibLbl = new QLabel(
-        tr("Anonymous peer chat over Tor — never share personal details. Messages stay in RAM only and clear when you disconnect or lock your vault."),
+        tr("Anonymous community chat over Tor. Never share personal details. Messages are never saved and disappear when you disconnect or lock your vault."),
         infoBanner);
     ibLbl->setWordWrap(true);
     ibLayout->addWidget(ibLbl);

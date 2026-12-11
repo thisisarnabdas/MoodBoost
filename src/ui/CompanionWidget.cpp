@@ -175,7 +175,7 @@ CompanionWidget::CompanionWidget(AIChatRepository* chatRepo,
     topBanner->setObjectName(QStringLiteral("BannerInfo"));
     auto* tbLayout = new QHBoxLayout(topBanner);
     tbLayout->setContentsMargins(16, 10, 16, 10);
-    auto* tbLbl = new QLabel(tr("AI companion — not a therapist or emergency service."), topBanner);
+    auto* tbLbl = new QLabel(tr("Private on-device AI companion. Not a therapist or emergency service."), topBanner);
     tbLbl->setProperty("role", QStringLiteral("sectionLabel"));
     tbLbl->setWordWrap(true);
     tbLayout->addWidget(tbLbl);

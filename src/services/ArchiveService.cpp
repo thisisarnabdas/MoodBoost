@@ -710,7 +710,7 @@ void ArchiveService::fetchReadableText(const QString& identifier) {
             QByteArray raw = textReply->read(28672);
             QString excerpt = QString::fromUtf8(raw).trimmed();
             if (excerpt.size() >= 28000) {
-                excerpt.append(QStringLiteral("\n\n… (excerpt truncated — click 'Read full item on archive.org' above to continue reading)"));
+                excerpt.append(QStringLiteral("\n\n... (Preview ended. Click 'Open on Internet Archive' above to continue reading.)"));
             }
             emit textContentReady(identifier, excerpt, dlUrl);
         });

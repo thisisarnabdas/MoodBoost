@@ -133,7 +133,7 @@ void WelcomeWidget::refreshRecentVaults()
     for (const QString& path : recents) {
         const QFileInfo fi(path);
         auto* item = new QListWidgetItem(
-            QStringLiteral("%1   —   %2").arg(fi.fileName(), QDir::toNativeSeparators(path)),
+            QStringLiteral("%1  (%2)").arg(fi.fileName(), QDir::toNativeSeparators(path)),
             m_recentList);
         item->setData(Qt::UserRole, path);
         item->setToolTip(QDir::toNativeSeparators(path));

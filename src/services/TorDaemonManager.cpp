@@ -322,7 +322,7 @@ void TorDaemonManager::setupAndStartOneClick(const QString& socksHost, quint16 p
         if (res.alreadyRunning) {
             m_activeSocksPort = res.runningPort;
             setState(State::Running,
-                     tr("Existing Tor SOCKS5 proxy detected on %1:%2 — Ready!")
+                     tr("Existing Tor connection found on %1:%2. Ready!")
                          .arg(m_targetSocksHost)
                          .arg(m_activeSocksPort),
                      100);
@@ -660,7 +660,7 @@ void TorDaemonManager::launchManagedTor()
     const QString ver = installedVersion();
     const QString verLabel = ver.isEmpty() ? tr("Tor") : tr("Tor %1").arg(ver);
     setState(State::Bootstrapping,
-             tr("Starting %1 on %2:%3 — bootstrapping circuits (0%)…")
+             tr("Starting %1 on %2:%3 (connecting 0%)...")
                  .arg(verLabel, m_targetSocksHost)
                  .arg(m_activeSocksPort),
              0);
@@ -684,7 +684,7 @@ void TorDaemonManager::onProcessReadyRead()
                 const QString ver = installedVersion();
                 const QString verLabel = ver.isEmpty() ? tr("Tor") : tr("Tor %1").arg(ver);
                 setState(State::Running,
-                         tr("%1 connected (100%) on %2:%3 — Ready!")
+                         tr("%1 connected (100%) on %2:%3. Ready!")
                              .arg(verLabel, m_targetSocksHost)
                              .arg(m_activeSocksPort),
                          100);

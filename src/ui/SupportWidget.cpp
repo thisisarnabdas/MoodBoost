@@ -50,7 +50,7 @@ QVector<HelplineCountryInfo> loadHelplinesJson(QString* fallbackUrlOut, QString*
         *fallbackUrlOut = root.value(QStringLiteral("fallback_url")).toString(QStringLiteral("https://findahelpline.com/"));
     }
     if (fallbackLabelOut) {
-        *fallbackLabelOut = root.value(QStringLiteral("fallback_label")).toString(QStringLiteral("Find A Helpline — Global Crisis Directory"));
+        *fallbackLabelOut = root.value(QStringLiteral("fallback_label")).toString(QStringLiteral("Find A Helpline (Global Crisis Directory)"));
     }
 
     const QJsonArray arr = root.value(QStringLiteral("countries")).toArray();
@@ -128,7 +128,7 @@ SupportWidget::SupportWidget(SettingsRepository* settingsRepo, QWidget* parent)
     root->addWidget(scrollArea, 1);
 
     auto* fallbackBtn = new QPushButton(
-        m_fallbackLabel.isEmpty() ? tr("Find A Helpline — Global Crisis Directory") : m_fallbackLabel,
+        m_fallbackLabel.isEmpty() ? tr("Find A Helpline (Global Crisis Directory)") : m_fallbackLabel,
         this);
     fallbackBtn->setProperty("primary", true);
     fallbackBtn->setAccessibleName(tr("Open global helpline directory in browser"));

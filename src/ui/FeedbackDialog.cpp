@@ -5,6 +5,7 @@
 #include <QFileDialog>
 #include <QFont>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QLabel>
 #include <QMessageBox>
 #include <QSaveFile>
@@ -60,7 +61,8 @@ FeedbackDialog::FeedbackDialog(FeedbackRepository* repo, QWidget* parent)
     starRow->addWidget(ratLbl);
     m_starBtns.reserve(5);
     for (int i = 1; i <= 5; ++i) {
-        auto* btn = new QPushButton(QStringLiteral("★"), this);
+        auto* btn = new QPushButton(this);
+        btn->setIconSize(QSize(20, 20));
         btn->setProperty("star", true);
         btn->setCursor(Qt::PointingHandCursor);
         btn->setAccessibleName(tr("Rate %1 out of 5 stars").arg(i));
@@ -112,7 +114,9 @@ void FeedbackDialog::setStarRating(int stars)
     m_rating = qBound(1, stars, 5);
     for (int i = 0; i < m_starBtns.size(); ++i) {
         const bool filled = (i + 1) <= m_rating;
-        m_starBtns[i]->setText(filled ? QStringLiteral("★") : QStringLiteral("☆"));
+        m_starBtns[i]->setIcon(QIcon(filled ? QStringLiteral(":/icons/ui/star_filled.svg")
+                                            : QStringLiteral(":/icons/ui/star_empty.svg")));
+        m_starBtns[i]->setText(QString());
         m_starBtns[i]->setProperty("primary", filled);
         m_starBtns[i]->style()->unpolish(m_starBtns[i]);
         m_starBtns[i]->style()->polish(m_starBtns[i]);
