@@ -752,11 +752,18 @@ void TorDaemonManager::stopDaemon()
     if (m_process) {
         m_process->disconnect(this);
         if (m_process->state() != QProcess::NotRunning) {
+#if defined(Q_OS_WIN)
+            // On Windows, headless console tor.exe ignores WM_CLOSE sent by terminate(),
+            // which previously caused a 2.5s UI stall on exit. Kill immediately instead.
+            m_process->kill();
+            m_process->waitForFinished(300);
+#else
             m_process->terminate();
-            if (!m_process->waitForFinished(2500)) {
+            if (!m_process->waitForFinished(400)) {
                 m_process->kill();
-                m_process->waitForFinished(1500);
+                m_process->waitForFinished(300);
             }
+#endif
         }
         m_process->deleteLater();
         m_process = nullptr;

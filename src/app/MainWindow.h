@@ -34,6 +34,7 @@
 #include "ui/TorChatWidget.h"
 #include "ui/UnlockWidget.h"
 #include "ui/VaultSetupWidget.h"
+#include "ui/WelcomeWidget.h"
 
 #include <QAction>
 #include <QActionGroup>
@@ -74,6 +75,13 @@ protected:
 
 private slots:
     void onVaultReady();
+    void showWelcomeScreen();
+    void onCreateNewVault();
+    void onOpenExistingVault();
+    void onOpenVaultAtPath(const QString& dbFilePath);
+    void onCloseVault();
+    void onExportVaultBackup();
+    void onImportVaultBackup();
     void onCycleThemeClicked();
     void onSelectThemeMode(const QString& mode);
     void onOpenSettingsDialog();
@@ -82,6 +90,7 @@ private slots:
     void showTransientBanner(const QString& message);
 
 private:
+    void executeShutdownSequence();
     void buildMenuBar();
     void buildMainToolBar();
     void buildMainContainer();
@@ -93,8 +102,11 @@ private:
     VaultService* m_vaultService = nullptr;
     ThemeService* m_themeService = nullptr;
 
-    // Native KeePassXC-style menu bar & toolbar actions
+    // Native KeePassXC-style menu bar actions
+    QAction* m_closeVaultAction = nullptr;
     QAction* m_lockAction = nullptr;
+    QAction* m_exportBackupAction = nullptr;
+    QAction* m_importBackupAction = nullptr;
     QAction* m_settingsAction = nullptr;
     QAction* m_feedbackAction = nullptr;
     QAction* m_quickCheckInAction = nullptr;
@@ -128,9 +140,10 @@ private:
     TorDaemonManager* m_torDaemonManager = nullptr;
     TorChatService* m_torChatService = nullptr;
 
-    // Root stack: Splash -> Setup -> Unlock -> MainContainer
+    // Root stack: Splash -> Welcome -> Setup -> Unlock -> MainContainer
     QStackedWidget* m_rootStack = nullptr;
     SplashWidget* m_splashWidget = nullptr;
+    WelcomeWidget* m_welcomeWidget = nullptr;
     VaultSetupWidget* m_setupWidget = nullptr;
     UnlockWidget* m_unlockWidget = nullptr;
     QWidget* m_mainContainer = nullptr;
@@ -154,6 +167,7 @@ private:
 
     QSystemTrayIcon* m_trayIcon = nullptr;
     bool m_forceQuit = false;
+    bool m_isShuttingDown = false;
 };
 
 } // namespace moodboost

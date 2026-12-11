@@ -21,6 +21,7 @@ public:
 
 signals:
     void unlocked();
+    void closeVaultRequested();
     void supportResourcesRequested();
 
 private slots:
@@ -29,6 +30,7 @@ private slots:
 
 private:
     VaultService* m_vaultService = nullptr;
+    QLabel* m_pathLabel = nullptr;
     PassphraseInputWidget* m_passInput = nullptr;
     QLabel* m_statusLabel = nullptr;
     QPushButton* m_unlockBtn = nullptr;

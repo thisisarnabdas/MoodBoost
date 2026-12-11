@@ -41,11 +41,11 @@ UnlockWidget::UnlockWidget(VaultService* vaultService, QWidget* parent)
     const QString dbPath = m_vaultService
                                ? QDir::toNativeSeparators(m_vaultService->databaseFilePath())
                                : QStringLiteral("moodboost.db");
-    auto* pathLbl = new QLabel(dbPath, column);
-    pathLbl->setProperty("role", QStringLiteral("muted"));
-    pathLbl->setWordWrap(true);
-    pathLbl->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    colLayout->addWidget(pathLbl);
+    m_pathLabel = new QLabel(dbPath, column);
+    m_pathLabel->setProperty("role", QStringLiteral("muted"));
+    m_pathLabel->setWordWrap(true);
+    m_pathLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    colLayout->addWidget(m_pathLabel);
 
     colLayout->addSpacing(18);
 
@@ -121,12 +121,8 @@ UnlockWidget::UnlockWidget(VaultService* vaultService, QWidget* parent)
 
     auto* closeBtn = new QPushButton(tr("Close"), box);
     closeBtn->setMinimumSize(112, 34);
-    closeBtn->setAccessibleName(tr("Close MoodBoost"));
-    connect(closeBtn, &QPushButton::clicked, this, [this]() {
-        if (QWidget* w = window()) {
-            w->close();
-        }
-    });
+    closeBtn->setAccessibleName(tr("Close this vault and return to Welcome screen"));
+    connect(closeBtn, &QPushButton::clicked, this, &UnlockWidget::closeVaultRequested);
     btnRow->addWidget(closeBtn);
 
     boxLayout->addLayout(btnRow);
@@ -143,6 +139,9 @@ UnlockWidget::UnlockWidget(VaultService* vaultService, QWidget* parent)
 
 void UnlockWidget::prepareForShow()
 {
+    if (m_pathLabel && m_vaultService) {
+        m_pathLabel->setText(QDir::toNativeSeparators(m_vaultService->databaseFilePath()));
+    }
     m_passInput->resetAndScrub();
     m_statusLabel->clear();
     m_statusLabel->hide();

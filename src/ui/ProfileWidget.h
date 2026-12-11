@@ -61,7 +61,6 @@ private slots:
     void onExportBackupClicked();
     void onImportBackupClicked();
     void onSecureWipeClicked();
-    void onShowAboutClicked();
 
 private:
     void refreshModelStatusUi();

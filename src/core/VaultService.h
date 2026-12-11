@@ -8,6 +8,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <optional>
 
 namespace moodboost {
@@ -48,6 +49,14 @@ public:
     QString metaFilePath() const;
     QString databaseFilePath() const;
 
+    /// Switches the active vault target to a user-chosen `.db` file (or restores default if empty).
+    void setVaultFilePath(const QString& dbFilePath);
+    void resetToDefaultVault();
+
+    /// Non-sensitive list of recently opened vault `.db` paths (stored in `<dataDir>/recent_vaults.json`).
+    QStringList recentVaultPaths() const;
+    void recordRecentVault(const QString& dbFilePath) const;
+
     bool vaultExists() const;
     bool isUnlocked() const noexcept;
 
@@ -87,6 +96,11 @@ public:
     VaultResult importBackup(const QString& sourceFilePath,
                              const SecureByteBuffer& backupPassphrase);
 
+    /// Restores an encrypted `.mbbackup` directly into a target `.db` vault file (usable from Welcome screen without unlocking first).
+    VaultResult importBackupToVaultFile(const QString& sourceFilePath,
+                                        const SecureByteBuffer& backupPassphrase,
+                                        const QString& destDbFilePath);
+
     /// Locks the vault: commits & closes DB and scrubs in-memory 256-bit key material.
     void lockVault() noexcept;
 
@@ -111,6 +125,7 @@ private:
     static void bestEffortOverwriteAndRemove(const QString& path);
 
     QString m_dataDir;
+    QString m_customDbPath;
     Database m_database;
     SecureByteBuffer m_activeKey;
     KdfParams m_activeKdf;

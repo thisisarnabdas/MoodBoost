@@ -1,4 +1,4 @@
-name: Build & Package (Windows Setup + Linux AppImage)
+name: Build & Package (Windows Setup + Anylinux AppImage)
 
 on:
   push:
@@ -24,7 +24,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup MSYS2 UCRT64 toolchain & dependencies
         id: msys2
@@ -162,7 +162,7 @@ jobs:
           "$hash  MoodBoost-$env:APP_VERSION-Windows-x64-Setup.exe" | Out-File -Encoding ascii "build\MoodBoost-$env:APP_VERSION-Windows-x64-Setup.exe.sha256"
 
       - name: Upload Windows Setup Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: MoodBoost-Windows-x64-Setup
           path: |
@@ -170,104 +170,44 @@ jobs:
             build/MoodBoost-*-Windows-x64-Setup.exe.sha256
 
   build-linux-appimage:
-    name: Linux x86_64 Anylinux AppImage (Arch Linux + quick-sharun)
-    runs-on: ubuntu-latest
-    container:
-      image: archlinux:latest
+    name: Linux x86_64 Anylinux AppImage (pkgforge-dev/archlinux)
+    runs-on: ubuntu-24.04
+    container: ghcr.io/pkgforge-dev/archlinux:latest
 
     steps:
-      - name: Initialize Pacman & Install Build/Runtime Dependencies (Arch Linux)
-        run: |
-          pacman-key --init
-          pacman -Syu --noconfirm --needed \
-            base-devel cmake ninja pkgconf git curl wget file patchelf python tar gzip \
-            strace xorg-server-xvfb zsync desktop-file-utils \
-            qt6-base qt6-multimedia qt6-multimedia-ffmpeg qt6-tools \
-            qt6ct kvantum lxqt-qtplugin \
-            sqlcipher openssl botan llama-cpp tor
-
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Configure & Build (Release)
-        run: |
-          git config --global --add safe.directory '*'
-          cmake -S . -B build -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_INSTALL_PREFIX=/usr
-          cmake --build build --parallel "$(nproc)"
+      - name: Preparing Container (pkgforge-dev/anylinux-setup-action)
+        uses: pkgforge-dev/anylinux-setup-action@v6
 
-      - name: Run Qt Test Suites
-        run: |
-          QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure -V
+      - name: Install Dependencies & Build MoodBoost
+        run: /bin/sh ./packaging/linux/get-dependencies.sh
 
-      - name: Install MoodBoost into /usr & Apply Debloated Packages
-        run: |
-          install -Dm755 build/moodboost /usr/bin/moodboost
-          install -Dm644 packaging/linux/io.moodboost.MoodBoost.desktop /usr/share/applications/io.moodboost.MoodBoost.desktop
-          install -Dm644 resources/icons/app_logo.png /usr/share/icons/hicolor/256x256/apps/moodboost.png
-          install -Dm644 packaging/linux/io.moodboost.MoodBoost.metainfo.xml /usr/share/metainfo/io.moodboost.MoodBoost.metainfo.xml
-
-          # Install debloated Arch packages last (per Anylinux-AppImages AGENTS.md)
-          # Avoids fat libLLVM/libgallium bloat and keeps the DwarFS AppImage compact
-          wget -qO /tmp/get-debloated-pkgs.sh \
-            https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/refs/heads/main/useful-tools/get-debloated-pkgs.sh
-          chmod +x /tmp/get-debloated-pkgs.sh
-          /tmp/get-debloated-pkgs.sh --add-common --prefer-nano
-
-      - name: Package & Test Anylinux AppImage with quick-sharun
-        env:
-          ARCH: x86_64
-          VERSION: "${{ env.APP_VERSION }}"
-          OUTPATH: "${{ github.workspace }}/dist"
-          OUTNAME: "MoodBoost-${{ env.APP_VERSION }}-anylinux-x86_64.AppImage"
-          ADD_HOOKS: "self-updater.hook"
-          UPINFO: "gh-releases-zsync|${{ github.repository_owner }}|${{ github.event.repository.name }}|latest|*x86_64.AppImage.zsync"
-          DESKTOP: "/usr/share/applications/io.moodboost.MoodBoost.desktop"
-          ICON: "/usr/share/icons/hicolor/256x256/apps/moodboost.png"
-          MAIN_BIN: "moodboost"
-        run: |
-          mkdir -p "$OUTPATH"
-          wget -qO ./quick-sharun \
-            https://raw.githubusercontent.com/pkgforge-dev/Anylinux-AppImages/refs/heads/main/useful-tools/quick-sharun.sh
-          chmod +x ./quick-sharun
-
-          # Deploy MoodBoost, bundled Tor binary + GeoIP data, and llama.cpp/GGML backends via quick-sharun
-          ./quick-sharun /usr/bin/moodboost /usr/bin/tor /usr/share/tor /usr/lib/libggml*.so*
-
-          # Build DwarFS + uruntime portable Anylinux AppImage
-          ./quick-sharun --make-appimage
-
-          # Smoke-test the produced AppImage inside xvfb-run
-          ./quick-sharun --test ./dist/*.AppImage
-
-          ls -lh "$OUTPATH"
-          (cd "$OUTPATH" && sha256sum "$OUTNAME" > "${OUTNAME}.sha256")
+      - name: Make & Test Anylinux AppImage
+        run: /bin/sh ./packaging/linux/make-appimage.sh
 
       - name: Upload Linux AppImage Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: MoodBoost-Linux-x86_64-AppImage
-          path: |
-            dist/MoodBoost-*-x86_64.AppImage
-            dist/MoodBoost-*-x86_64.AppImage.zsync
-            dist/MoodBoost-*-x86_64.AppImage.sha256
+          path: dist
 
   release:
     name: Publish GitHub Release
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [ build-windows, build-linux-appimage ]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Download Windows Setup artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: MoodBoost-Windows-x64-Setup
           path: release-assets
 
       - name: Download Linux AppImage artifact
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: MoodBoost-Linux-x86_64-AppImage
           path: release-assets
@@ -279,7 +219,7 @@ jobs:
           rm -f *.sha256
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           generate_release_notes: true
           files: |

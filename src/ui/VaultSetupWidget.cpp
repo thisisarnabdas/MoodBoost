@@ -51,11 +51,11 @@ VaultSetupWidget::VaultSetupWidget(VaultService* vaultService, QWidget* parent)
     const QString dbPath = m_vaultService
                                ? QDir::toNativeSeparators(m_vaultService->databaseFilePath())
                                : QStringLiteral("moodboost.db");
-    auto* pathLbl = new QLabel(dbPath, column);
-    pathLbl->setProperty("role", QStringLiteral("muted"));
-    pathLbl->setWordWrap(true);
-    pathLbl->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    colLayout->addWidget(pathLbl);
+    m_pathLabel = new QLabel(dbPath, column);
+    m_pathLabel->setProperty("role", QStringLiteral("muted"));
+    m_pathLabel->setWordWrap(true);
+    m_pathLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    colLayout->addWidget(m_pathLabel);
 
     colLayout->addSpacing(16);
 
@@ -143,12 +143,8 @@ VaultSetupWidget::VaultSetupWidget(VaultService* vaultService, QWidget* parent)
 
     auto* closeBtn = new QPushButton(tr("Close"), box);
     closeBtn->setMinimumSize(112, 34);
-    closeBtn->setAccessibleName(tr("Close MoodBoost"));
-    connect(closeBtn, &QPushButton::clicked, this, [this]() {
-        if (QWidget* w = window()) {
-            w->close();
-        }
-    });
+    closeBtn->setAccessibleName(tr("Cancel vault creation and return to Welcome screen"));
+    connect(closeBtn, &QPushButton::clicked, this, &VaultSetupWidget::closeSetupRequested);
     btnRow->addWidget(closeBtn);
 
     boxLayout->addLayout(btnRow);
@@ -166,6 +162,9 @@ VaultSetupWidget::VaultSetupWidget(VaultService* vaultService, QWidget* parent)
 
 void VaultSetupWidget::resetForm()
 {
+    if (m_pathLabel && m_vaultService) {
+        m_pathLabel->setText(QDir::toNativeSeparators(m_vaultService->databaseFilePath()));
+    }
     if (m_displayNameEdit) {
         m_displayNameEdit->clear();
     }

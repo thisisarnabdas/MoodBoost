@@ -2,13 +2,18 @@
 #include "app/MainWindow.h"
 
 #include "core/Database.h"
+#include "core/SecureBuffer.h"
 #include "ui/FeedbackDialog.h"
+#include "ui/PassphraseInputWidget.h"
 #include "ui/PlayerWidget.h"
 
 #include <QApplication>
 #include <QDialog>
 #include <QDialogButtonBox>
+#include <QDir>
+#include <QFileDialog>
 #include <QFileInfo>
+#include <QFutureWatcher>
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QKeySequence>
@@ -16,11 +21,13 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPixmapCache>
+#include <QProgressDialog>
 #include <QPushButton>
 #include <QSplitter>
 #include <QStatusBar>
 #include <QTimer>
 #include <QVBoxLayout>
+#include <QtConcurrent/QtConcurrentRun>
 
 namespace moodboost {
 
@@ -87,21 +94,31 @@ MainWindow::MainWindow(VaultService* vaultService,
         m_trayIcon->show();
     }
 
-    // Root stack: Splash -> Setup -> Unlock -> MainContainer
+    // Root stack: Splash -> Welcome -> Setup -> Unlock -> MainContainer
     m_rootStack = new QStackedWidget(this);
     setCentralWidget(m_rootStack);
 
     m_splashWidget = new SplashWidget(m_rootStack);
+    m_welcomeWidget = new WelcomeWidget(m_vaultService, m_rootStack);
     m_setupWidget = new VaultSetupWidget(m_vaultService, m_rootStack);
     m_unlockWidget = new UnlockWidget(m_vaultService, m_rootStack);
 
     m_rootStack->addWidget(m_splashWidget);
+    m_rootStack->addWidget(m_welcomeWidget);
     m_rootStack->addWidget(m_setupWidget);
     m_rootStack->addWidget(m_unlockWidget);
 
+    connect(m_welcomeWidget, &WelcomeWidget::createNewVaultRequested, this, &MainWindow::onCreateNewVault);
+    connect(m_welcomeWidget, &WelcomeWidget::openExistingVaultRequested, this, &MainWindow::onOpenExistingVault);
+    connect(m_welcomeWidget, &WelcomeWidget::importBackupRequested, this, &MainWindow::onImportVaultBackup);
+    connect(m_welcomeWidget, &WelcomeWidget::openRecentVaultRequested, this, &MainWindow::onOpenVaultAtPath);
+
     connect(m_setupWidget, &VaultSetupWidget::vaultCreated, this, &MainWindow::onVaultReady);
+    connect(m_setupWidget, &VaultSetupWidget::closeSetupRequested, this, &MainWindow::showWelcomeScreen);
     connect(m_setupWidget, &VaultSetupWidget::supportResourcesRequested, this, &MainWindow::showSupportResourcesDialog);
+
     connect(m_unlockWidget, &UnlockWidget::unlocked, this, &MainWindow::onVaultReady);
+    connect(m_unlockWidget, &UnlockWidget::closeVaultRequested, this, &MainWindow::showWelcomeScreen);
     connect(m_unlockWidget, &UnlockWidget::supportResourcesRequested, this, &MainWindow::showSupportResourcesDialog);
 
     // Sync View -> Theme radio checkmarks silently (no disturbing theme notification banner!)
@@ -118,19 +135,39 @@ MainWindow::MainWindow(VaultService* vaultService,
 
 MainWindow::~MainWindow()
 {
-    if (m_vaultService && m_vaultService->isUnlocked()) {
-        executeLockSequence();
+    if (!m_isShuttingDown) {
+        executeShutdownSequence();
     }
 }
 
 void MainWindow::buildMenuBar()
 {
-    // 1. Vault Menu (mirrors KeePassXC "Database")
+    // 1. Vault Menu (mirrors KeePassXC "Database" menu)
     auto* vaultMenu = menuBar()->addMenu(tr("&Vault"));
+
+    auto* newVaultAct = vaultMenu->addAction(tr("&New Vault…"));
+    newVaultAct->setShortcut(QKeySequence(QStringLiteral("Ctrl+Shift+N")));
+    connect(newVaultAct, &QAction::triggered, this, &MainWindow::onCreateNewVault);
+
+    auto* openVaultAct = vaultMenu->addAction(tr("&Open Existing Vault…"));
+    openVaultAct->setShortcut(QKeySequence::Open);
+    connect(openVaultAct, &QAction::triggered, this, &MainWindow::onOpenExistingVault);
+
+    m_closeVaultAction = vaultMenu->addAction(tr("&Close Vault"));
+    m_closeVaultAction->setShortcut(QKeySequence::Close);
+    connect(m_closeVaultAction, &QAction::triggered, this, &MainWindow::onCloseVault);
 
     m_lockAction = vaultMenu->addAction(QIcon(QStringLiteral(":/icons/lock.svg")), tr("&Lock Vault"));
     m_lockAction->setShortcut(QKeySequence(QStringLiteral("Ctrl+L")));
     connect(m_lockAction, &QAction::triggered, this, &MainWindow::executeLockSequence);
+
+    vaultMenu->addSeparator();
+
+    m_exportBackupAction = vaultMenu->addAction(tr("&Export Vault Backup (.mbbackup)…"));
+    connect(m_exportBackupAction, &QAction::triggered, this, &MainWindow::onExportVaultBackup);
+
+    m_importBackupAction = vaultMenu->addAction(tr("&Import Vault Backup (.mbbackup)…"));
+    connect(m_importBackupAction, &QAction::triggered, this, &MainWindow::onImportVaultBackup);
 
     vaultMenu->addSeparator();
 
@@ -273,7 +310,15 @@ void MainWindow::syncThemeMenuChecks()
 
 void MainWindow::updateUnlockedMenuState(bool unlocked)
 {
+    if (m_closeVaultAction) {
+        const bool onVaultScreen = unlocked
+                                   || (m_rootStack && (m_rootStack->currentWidget() == m_unlockWidget
+                                                       || m_rootStack->currentWidget() == m_setupWidget));
+        m_closeVaultAction->setEnabled(onVaultScreen);
+    }
     if (m_lockAction) m_lockAction->setEnabled(unlocked);
+    if (m_exportBackupAction) m_exportBackupAction->setEnabled(unlocked);
+    if (m_importBackupAction) m_importBackupAction->setEnabled(true);
     if (m_settingsAction) m_settingsAction->setEnabled(unlocked);
     if (m_feedbackAction) m_feedbackAction->setEnabled(unlocked);
     if (m_quickCheckInAction) m_quickCheckInAction->setEnabled(unlocked);
@@ -307,14 +352,267 @@ bool MainWindow::initializeStartupFlow()
         m_unlockWidget->prepareForShow();
         m_rootStack->setCurrentWidget(m_unlockWidget);
         setWindowTitle(tr("%1 [Locked] - MoodBoost").arg(dbName));
+        updateUnlockedMenuState(false);
+        statusBar()->showMessage(tr("Vault locked"));
     } else {
-        m_setupWidget->resetForm();
-        m_rootStack->setCurrentWidget(m_setupWidget);
-        setWindowTitle(tr("New Vault - MoodBoost"));
+        showWelcomeScreen();
     }
+    return true;
+}
+
+void MainWindow::showWelcomeScreen()
+{
+    if (m_vaultService && m_vaultService->isUnlocked()) {
+        executeLockSequence();
+    }
+    if (m_welcomeWidget) {
+        m_welcomeWidget->refreshRecentVaults();
+        m_rootStack->setCurrentWidget(m_welcomeWidget);
+    }
+    setWindowTitle(tr("MoodBoost"));
+    updateUnlockedMenuState(false);
+    statusBar()->showMessage(tr("No vault open"));
+}
+
+void MainWindow::onCreateNewVault()
+{
+    if (!m_vaultService) {
+        return;
+    }
+    const QString defaultFile = QDir(m_vaultService->dataDirectory()).filePath(QStringLiteral("moodboost.db"));
+    const QString chosenPath = QFileDialog::getSaveFileName(
+        this,
+        tr("Create New MoodBoost Vault"),
+        defaultFile,
+        tr("MoodBoost Encrypted Vault (*.db)"));
+    if (chosenPath.isEmpty()) {
+        return;
+    }
+
+    if (m_vaultService->isUnlocked()) {
+        executeLockSequence();
+    }
+    m_vaultService->setVaultFilePath(chosenPath);
+    m_setupWidget->resetForm();
+    m_rootStack->setCurrentWidget(m_setupWidget);
+    setWindowTitle(tr("%1 [New] - MoodBoost").arg(QFileInfo(chosenPath).fileName()));
+    updateUnlockedMenuState(false);
+    statusBar()->showMessage(tr("Creating new encrypted vault"));
+}
+
+void MainWindow::onOpenExistingVault()
+{
+    if (!m_vaultService) {
+        return;
+    }
+    const QString path = QFileDialog::getOpenFileName(
+        this,
+        tr("Open Existing MoodBoost Vault"),
+        m_vaultService->dataDirectory(),
+        tr("MoodBoost Encrypted Vault (*.db);;All Files (*)"));
+    if (path.isEmpty()) {
+        return;
+    }
+    onOpenVaultAtPath(path);
+}
+
+void MainWindow::onOpenVaultAtPath(const QString& dbFilePath)
+{
+    if (!m_vaultService || dbFilePath.trimmed().isEmpty()) {
+        return;
+    }
+    if (m_vaultService->isUnlocked()) {
+        executeLockSequence();
+    }
+    m_vaultService->setVaultFilePath(dbFilePath);
+    if (!m_vaultService->vaultExists()) {
+        QMessageBox::warning(
+            this,
+            tr("Vault Metadata Missing"),
+            tr("Could not find the companion .meta file beside:\n%1\n\n"
+               "Ensure both the .db file and its companion vault.meta / <name>.meta file are in the same folder, "
+               "or use 'Import Vault Backup (.mbbackup)' to restore from a single-file encrypted backup.")
+                .arg(QDir::toNativeSeparators(dbFilePath)));
+        showWelcomeScreen();
+        return;
+    }
+    m_vaultService->recordRecentVault(dbFilePath);
+    if (m_themeService) {
+        m_themeService->applyUiPrefs(m_vaultService->readUiPrefs(), false);
+    }
+    m_unlockWidget->prepareForShow();
+    m_rootStack->setCurrentWidget(m_unlockWidget);
+    setWindowTitle(tr("%1 [Locked] - MoodBoost").arg(QFileInfo(dbFilePath).fileName()));
     updateUnlockedMenuState(false);
     statusBar()->showMessage(tr("Vault locked"));
-    return true;
+}
+
+void MainWindow::onCloseVault()
+{
+    showWelcomeScreen();
+}
+
+void MainWindow::onExportVaultBackup()
+{
+    if (!m_vaultService || !m_vaultService->isUnlocked()) {
+        QMessageBox::information(this, tr("Unlock Required"), tr("Unlock a vault first to export an encrypted backup."));
+        return;
+    }
+
+    const QString destPath = QFileDialog::getSaveFileName(
+        this,
+        tr("Export Encrypted Vault Backup"),
+        QStringLiteral("moodboost-backup.mbbackup"),
+        tr("MoodBoost Encrypted Backup (*.mbbackup)"));
+    if (destPath.isEmpty()) {
+        return;
+    }
+
+    QDialog dlg(this);
+    dlg.setWindowTitle(tr("Backup Passphrase"));
+    dlg.setMinimumWidth(420);
+    auto* layout = new QVBoxLayout(&dlg);
+    auto* lbl = new QLabel(tr("Enter a passphrase to encrypt this .mbbackup file (minimum 10 characters):"), &dlg);
+    lbl->setWordWrap(true);
+    layout->addWidget(lbl);
+    auto* passInput = new PassphraseInputWidget(tr("Backup passphrase"), &dlg);
+    layout->addWidget(passInput);
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
+    layout->addWidget(buttons);
+    connect(passInput, &PassphraseInputWidget::returnPressed, &dlg, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+    passInput->setFocusToInput();
+    if (dlg.exec() != QDialog::Accepted || passInput->isEmpty()) {
+        passInput->resetAndScrub();
+        return;
+    }
+    SecureByteBuffer backupPass = passInput->extractPassphraseAndReset();
+
+    auto* busy = new QProgressDialog(tr("Exporting encrypted vault backup…"), QString(), 0, 0, this);
+    busy->setWindowModality(Qt::ApplicationModal);
+    busy->setCancelButton(nullptr);
+    busy->setMinimumDuration(0);
+    busy->show();
+
+    auto* watcher = new QFutureWatcher<VaultResult>(this);
+    connect(watcher, &QFutureWatcher<VaultResult>::finished, this, [this, watcher, busy]() {
+        const VaultResult r = watcher->result();
+        watcher->deleteLater();
+        busy->close();
+        busy->deleteLater();
+        if (r.ok()) {
+            QMessageBox::information(this, tr("Backup Exported"), tr("Encrypted vault backup saved successfully."));
+        } else {
+            QMessageBox::warning(this, tr("Export Failed"), r.errorMessage);
+        }
+    });
+
+    watcher->setFuture(QtConcurrent::run([vs = m_vaultService, destPath, backupPass = std::move(backupPass)]() mutable {
+        VaultResult r = vs->exportBackup(destPath, backupPass);
+        scrubMemory(backupPass.data(), backupPass.size());
+        return r;
+    }));
+}
+
+void MainWindow::onImportVaultBackup()
+{
+    if (!m_vaultService) {
+        return;
+    }
+
+    const bool currentlyUnlocked = m_vaultService->isUnlocked();
+    if (currentlyUnlocked) {
+        const auto confirm = QMessageBox::warning(
+            this,
+            tr("Import Encrypted Backup"),
+            tr("Importing a backup will verify its integrity and replace all data in the currently open vault. Continue?"),
+            QMessageBox::Yes | QMessageBox::No,
+            QMessageBox::No);
+        if (confirm != QMessageBox::Yes) {
+            return;
+        }
+    }
+
+    const QString srcPath = QFileDialog::getOpenFileName(
+        this,
+        tr("Select Encrypted Vault Backup"),
+        QString(),
+        tr("MoodBoost Encrypted Backup (*.mbbackup);;All Files (*)"));
+    if (srcPath.isEmpty()) {
+        return;
+    }
+
+    QString destDbPath;
+    if (!currentlyUnlocked) {
+        const QString defaultDest = QDir(m_vaultService->dataDirectory()).filePath(QStringLiteral("moodboost.db"));
+        destDbPath = QFileDialog::getSaveFileName(
+            this,
+            tr("Choose Destination Vault File"),
+            defaultDest,
+            tr("MoodBoost Encrypted Vault (*.db)"));
+        if (destDbPath.isEmpty()) {
+            return;
+        }
+    }
+
+    QDialog dlg(this);
+    dlg.setWindowTitle(tr("Backup Passphrase"));
+    dlg.setMinimumWidth(420);
+    auto* layout = new QVBoxLayout(&dlg);
+    auto* lbl = new QLabel(tr("Enter the passphrase that was used to encrypt this .mbbackup file:"), &dlg);
+    lbl->setWordWrap(true);
+    layout->addWidget(lbl);
+    auto* passInput = new PassphraseInputWidget(tr("Backup passphrase"), &dlg);
+    layout->addWidget(passInput);
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dlg);
+    layout->addWidget(buttons);
+    connect(passInput, &PassphraseInputWidget::returnPressed, &dlg, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::accepted, &dlg, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+    passInput->setFocusToInput();
+    if (dlg.exec() != QDialog::Accepted || passInput->isEmpty()) {
+        passInput->resetAndScrub();
+        return;
+    }
+    SecureByteBuffer backupPass = passInput->extractPassphraseAndReset();
+
+    auto* busy = new QProgressDialog(tr("Verifying and importing encrypted vault backup…"), QString(), 0, 0, this);
+    busy->setWindowModality(Qt::ApplicationModal);
+    busy->setCancelButton(nullptr);
+    busy->setMinimumDuration(0);
+    busy->show();
+
+    auto* watcher = new QFutureWatcher<VaultResult>(this);
+    connect(watcher, &QFutureWatcher<VaultResult>::finished, this, [this, watcher, busy, currentlyUnlocked]() {
+        const VaultResult r = watcher->result();
+        watcher->deleteLater();
+        busy->close();
+        busy->deleteLater();
+        if (r.ok()) {
+            if (currentlyUnlocked) {
+                if (m_homeWidget) m_homeWidget->refreshDashboard();
+                if (m_profileWidget) m_profileWidget->loadSettingsIntoUi();
+                updateCompanionNavVisibility();
+                updateTorChatNavVisibility();
+                QMessageBox::information(this, tr("Import Complete"), tr("Encrypted backup verified and imported."));
+            } else {
+                onVaultReady();
+                QMessageBox::information(this, tr("Vault Restored"), tr("Encrypted backup verified, restored, and unlocked."));
+            }
+        } else {
+            QMessageBox::warning(this, tr("Import Failed"), r.errorMessage);
+        }
+    });
+
+    watcher->setFuture(QtConcurrent::run([vs = m_vaultService, srcPath, destDbPath, currentlyUnlocked,
+                                          backupPass = std::move(backupPass)]() mutable {
+        VaultResult r = currentlyUnlocked
+                            ? vs->importBackup(srcPath, backupPass)
+                            : vs->importBackupToVaultFile(srcPath, backupPass, destDbPath);
+        scrubMemory(backupPass.data(), backupPass.size());
+        return r;
+    }));
 }
 
 void MainWindow::bringToFront()
@@ -395,14 +693,10 @@ void MainWindow::onVaultReady()
         m_rootStack->addWidget(m_mainContainer);
     }
 
+    m_vaultService->recordRecentVault(m_vaultService->databaseFilePath());
+
+    // Fast unlock: refresh active Home dashboard immediately; other tabs refresh lazily on selection
     m_homeWidget->refreshDashboard();
-    m_journalWidget->refreshView();
-    m_analyticsWidget->refreshAnalytics();
-    m_libraryWidget->refreshLibrary();
-    m_tasksWidget->refreshTasks();
-    m_gamesWidget->refreshState();
-    m_companionWidget->refreshConversations();
-    m_profileWidget->loadSettingsIntoUi();
 
     updateUnlockedMenuState(true);
     updateCompanionNavVisibility();
@@ -794,6 +1088,45 @@ void MainWindow::showTransientBanner(const QString& message)
     QTimer::singleShot(4500, m_notificationBanner, &QFrame::hide);
 }
 
+void MainWindow::executeShutdownSequence()
+{
+    m_isShuttingDown = true;
+
+    // Hide window and tray icon immediately so exit feels instantaneous (0 ms visual latency)
+    hide();
+    if (m_trayIcon) {
+        m_trayIcon->hide();
+    }
+
+    if (m_libraryWidget) {
+        if (auto* player = m_libraryWidget->findChild<PlayerWidget*>()) {
+            player->stopAndClear();
+        }
+    }
+    if (m_aiService) {
+        m_aiService->cancelAndClearMemory();
+    }
+    if (m_archiveService) {
+        m_archiveService->abortAll();
+    }
+    if (m_torChatService) {
+        m_torChatService->disconnectAndClear();
+    }
+    if (m_torDaemonManager) {
+        m_torDaemonManager->cancelSetup();
+        m_torDaemonManager->stopDaemon();
+    }
+    if (m_reminderService) {
+        m_reminderService->stop();
+    }
+    if (m_idleLockService) {
+        m_idleLockService->setArmed(false);
+    }
+    if (m_vaultService) {
+        m_vaultService->lockVault();
+    }
+}
+
 void MainWindow::closeEvent(QCloseEvent* event)
 {
     if (!m_forceQuit && m_vaultService && m_vaultService->isUnlocked()
@@ -804,9 +1137,7 @@ void MainWindow::closeEvent(QCloseEvent* event)
         return;
     }
 
-    if (m_vaultService && m_vaultService->isUnlocked()) {
-        executeLockSequence();
-    }
+    executeShutdownSequence();
     event->accept();
 }
 

@@ -56,7 +56,7 @@ int main(int argc, char* argv[])
     app.setApplicationName(QStringLiteral("MoodBoost"));
     app.setApplicationVersion(QStringLiteral("2.0.0"));
     app.setOrganizationName(QStringLiteral("MoodBoost"));
-    app.setWindowIcon(QIcon(QStringLiteral(":/icons/app_logo.svg")));
+    app.setWindowIcon(QIcon(QStringLiteral(":/icons/app_logo.png")));
 
     moodboost::SingleInstanceGuard guard;
     if (!guard.tryAcquireOrNotifyExisting()) {

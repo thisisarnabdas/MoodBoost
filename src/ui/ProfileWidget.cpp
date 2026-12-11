@@ -547,14 +547,14 @@ ProfileWidget::ProfileWidget(VaultService* vaultService,
     saveBar->addWidget(saveBtn);
     root->addLayout(saveBar);
 
-    // 5. Security, Backups & About Card
+    // 6. Security & Backups Card (About lives cleanly in the Help menu bar)
     auto* secCard = new QFrame(content);
     secCard->setProperty("card", true);
     auto* secLayout = new QVBoxLayout(secCard);
     secLayout->setContentsMargins(20, 18, 20, 18);
     secLayout->setSpacing(12);
 
-    auto* secTitle = new QLabel(tr("Vault Security, Backups & About"), secCard);
+    auto* secTitle = new QLabel(tr("Vault Security & Backups"), secCard);
     secTitle->setProperty("role", QStringLiteral("cardTitle"));
     secLayout->addWidget(secTitle);
 
@@ -581,12 +581,8 @@ ProfileWidget::ProfileWidget(VaultService* vaultService,
     wipeBtn->setProperty("danger", true);
     wipeBtn->setCursor(Qt::PointingHandCursor);
     wipeBtn->setAccessibleName(tr("Securely wipe all vault data"));
-    auto* aboutBtn = new QPushButton(tr("About & Open-Source Licenses…"), secCard);
-    aboutBtn->setCursor(Qt::PointingHandCursor);
-    aboutBtn->setAccessibleName(tr("About MoodBoost and licenses"));
     secBtnRow2->addWidget(wipeBtn);
     secBtnRow2->addStretch(1);
-    secBtnRow2->addWidget(aboutBtn);
     secLayout->addLayout(secBtnRow2);
     root->addWidget(secCard);
     root->addStretch(1);
@@ -607,7 +603,6 @@ ProfileWidget::ProfileWidget(VaultService* vaultService,
     connect(exportBtn, &QPushButton::clicked, this, &ProfileWidget::onExportBackupClicked);
     connect(importBtn, &QPushButton::clicked, this, &ProfileWidget::onImportBackupClicked);
     connect(wipeBtn, &QPushButton::clicked, this, &ProfileWidget::onSecureWipeClicked);
-    connect(aboutBtn, &QPushButton::clicked, this, &ProfileWidget::onShowAboutClicked);
 
     connect(clearChatBtn, &QPushButton::clicked, this, [this]() {
         if (!m_aiChatRepo) {
@@ -1303,23 +1298,6 @@ void ProfileWidget::onSecureWipeClicked()
     } else {
         QMessageBox::warning(this, tr("Wipe Failed"), r.errorMessage);
     }
-}
-
-void ProfileWidget::onShowAboutClicked()
-{
-    QMessageBox::about(
-        this,
-        tr("About MoodBoost"),
-        tr("<h3>MoodBoost 2.0.0</h3>"
-           "<p>Private, encrypted offline-first mood tracker, wellness library, task manager, and optional local AI companion.</p>"
-           "<p><b>License:</b> GNU General Public License v3.0 or later (GPL-3.0-or-later).</p>"
-           "<p><b>Third-Party Notices:</b><br>"
-           "• Qt 6 (LGPLv3 / GPLv3)<br>"
-           "• SQLCipher &amp; SQLiteCpp (BSD / MIT)<br>"
-           "• Botan Cryptography Library (BSD-2-Clause)<br>"
-           "• llama.cpp / GGML (MIT)<br>"
-           "• Poppins Font (SIL Open Font License 1.1)<br>"
-           "• Optional online media via archive.org</p>"));
 }
 
 void ProfileWidget::clearForLock()

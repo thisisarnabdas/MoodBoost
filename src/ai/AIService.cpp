@@ -265,9 +265,16 @@ AIService::AIService(ModelManager* modelManager, QObject* parent)
 }
 
 AIService::~AIService() {
-    cancelAndClearMemory();
-    m_workerThread.quit();
-    m_workerThread.wait();
+    m_inactivityTimer.stop();
+    m_cancelFlag.store(true);
+    m_activeRequestId = 0;
+    if (m_workerThread.isRunning()) {
+        if (m_worker != nullptr) {
+            QMetaObject::invokeMethod(m_worker, &AIWorker::clearMemoryAndUnload, Qt::QueuedConnection);
+        }
+        m_workerThread.quit();
+        m_workerThread.wait(1500);
+    }
 }
 
 void AIService::setEnabled(bool enabled) {

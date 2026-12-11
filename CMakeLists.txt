@@ -204,6 +204,8 @@ set(MOODBOOST_LIB_SOURCES
     src/ui/PassphraseInputWidget.cpp
     src/ui/SplashWidget.h
     src/ui/SplashWidget.cpp
+    src/ui/WelcomeWidget.h
+    src/ui/WelcomeWidget.cpp
     src/ui/VaultSetupWidget.h
     src/ui/VaultSetupWidget.cpp
     src/ui/UnlockWidget.h

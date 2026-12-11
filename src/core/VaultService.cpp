@@ -6,6 +6,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonValue>
@@ -72,11 +73,98 @@ VaultService::~VaultService() {
 }
 
 QString VaultService::metaFilePath() const {
-    return QDir(m_dataDir).filePath(QStringLiteral("vault.meta"));
+    if (m_customDbPath.isEmpty()) {
+        return QDir(m_dataDir).filePath(QStringLiteral("vault.meta"));
+    }
+    const QFileInfo fi(m_customDbPath);
+    const QString dir = fi.absolutePath();
+    if (fi.fileName().compare(QStringLiteral("moodboost.db"), Qt::CaseInsensitive) == 0) {
+        return QDir(dir).filePath(QStringLiteral("vault.meta"));
+    }
+    const QString companionMeta = QDir(dir).filePath(fi.completeBaseName() + QStringLiteral(".meta"));
+    const QString legacyMeta = QDir(dir).filePath(QStringLiteral("vault.meta"));
+    if (!QFileInfo::exists(companionMeta) && QFileInfo::exists(legacyMeta)) {
+        return legacyMeta;
+    }
+    return companionMeta;
 }
 
 QString VaultService::databaseFilePath() const {
+    if (!m_customDbPath.isEmpty()) {
+        return m_customDbPath;
+    }
     return QDir(m_dataDir).filePath(QStringLiteral("moodboost.db"));
+}
+
+void VaultService::setVaultFilePath(const QString& dbFilePath) {
+    lockVault();
+    const QString cleaned = dbFilePath.trimmed().isEmpty()
+                                ? QString()
+                                : QDir::cleanPath(QFileInfo(dbFilePath.trimmed()).absoluteFilePath());
+    const QString defaultPath = QDir::cleanPath(QDir(m_dataDir).filePath(QStringLiteral("moodboost.db")));
+    if (cleaned.isEmpty() || cleaned.compare(defaultPath, Qt::CaseInsensitive) == 0) {
+        m_customDbPath.clear();
+    } else {
+        m_customDbPath = cleaned;
+    }
+    m_consecutiveFailures = 0;
+    m_backoffUntilUtcMs = 0;
+}
+
+void VaultService::resetToDefaultVault() {
+    setVaultFilePath(QString());
+}
+
+QStringList VaultService::recentVaultPaths() const {
+    QStringList out;
+    const QString recFile = QDir(m_dataDir).filePath(QStringLiteral("recent_vaults.json"));
+    QFile f(recFile);
+    if (f.open(QIODevice::ReadOnly)) {
+        const QJsonDocument doc = QJsonDocument::fromJson(f.readAll());
+        if (doc.isArray()) {
+            for (const QJsonValue& v : doc.array()) {
+                const QString p = QDir::cleanPath(v.toString().trimmed());
+                if (!p.isEmpty() && QFileInfo::exists(p) && !out.contains(p, Qt::CaseInsensitive)) {
+                    out.append(p);
+                }
+            }
+        }
+    }
+    const QString defaultDb = QDir::cleanPath(QDir(m_dataDir).filePath(QStringLiteral("moodboost.db")));
+    const QString defaultMeta = QDir(m_dataDir).filePath(QStringLiteral("vault.meta"));
+    if (QFileInfo::exists(defaultDb) && QFileInfo::exists(defaultMeta)
+        && !out.contains(defaultDb, Qt::CaseInsensitive)) {
+        out.append(defaultDb);
+    }
+    return out;
+}
+
+void VaultService::recordRecentVault(const QString& dbFilePath) const {
+    const QString clean = QDir::cleanPath(QFileInfo(dbFilePath).absoluteFilePath());
+    if (clean.isEmpty() || !QFileInfo::exists(clean)) {
+        return;
+    }
+    QStringList list = recentVaultPaths();
+    for (int i = list.size() - 1; i >= 0; --i) {
+        if (list[i].compare(clean, Qt::CaseInsensitive) == 0) {
+            list.removeAt(i);
+        }
+    }
+    list.prepend(clean);
+    while (list.size() > 6) {
+        list.removeLast();
+    }
+
+    QJsonArray arr;
+    for (const QString& p : list) {
+        arr.append(p);
+    }
+    QDir().mkpath(m_dataDir);
+    QSaveFile sf(QDir(m_dataDir).filePath(QStringLiteral("recent_vaults.json")));
+    if (sf.open(QIODevice::WriteOnly)) {
+        sf.write(QJsonDocument(arr).toJson(QJsonDocument::Indented));
+        sf.commit();
+    }
 }
 
 bool VaultService::vaultExists() const {
@@ -163,8 +251,9 @@ bool VaultService::loadMeta(VaultMeta& outMeta, QString* errorOut) const {
 }
 
 bool VaultService::saveMeta(const VaultMeta& meta, QString* errorOut) const {
-    QDir().mkpath(m_dataDir);
-    QSaveFile saveFile(metaFilePath());
+    const QString metaPath = metaFilePath();
+    QDir().mkpath(QFileInfo(metaPath).absolutePath());
+    QSaveFile saveFile(metaPath);
     if (!saveFile.open(QIODevice::WriteOnly)) {
         if (errorOut) *errorOut = QStringLiteral("Unable to write vault.meta atomically.");
         return false;
@@ -247,6 +336,7 @@ VaultResult VaultService::createVault(const SecureByteBuffer& passphrase,
         return {VaultStatus::InvalidMetadata, QStringLiteral("Argon2id key derivation failed."), 0};
     }
 
+    QDir().mkpath(QFileInfo(databaseFilePath()).absolutePath());
     QFile::remove(databaseFilePath());
     const DbOpenStatus dbStatus = m_database.openEncrypted(databaseFilePath(), key, &err);
     if (dbStatus != DbOpenStatus::Ok) {
@@ -256,7 +346,8 @@ VaultResult VaultService::createVault(const SecureByteBuffer& passphrase,
 
     if (!Migrations::apply(m_database.handle(), &err)) {
         m_database.close();
-        QFile::remove(databaseFilePath());
+        QDir().mkpath(QFileInfo(databaseFilePath()).absolutePath());
+    QFile::remove(databaseFilePath());
         scrubMemory(key.data(), key.size());
         return {VaultStatus::DatabaseError, err, 0};
     }
@@ -273,14 +364,16 @@ VaultResult VaultService::createVault(const SecureByteBuffer& passphrase,
         txn.commit();
     } catch (const std::exception& ex) {
         m_database.close();
-        QFile::remove(databaseFilePath());
+        QDir().mkpath(QFileInfo(databaseFilePath()).absolutePath());
+    QFile::remove(databaseFilePath());
         scrubMemory(key.data(), key.size());
         return {VaultStatus::DatabaseError, QString::fromUtf8(ex.what()), 0};
     }
 
     if (!saveMeta(meta, &err)) {
         m_database.close();
-        QFile::remove(databaseFilePath());
+        QDir().mkpath(QFileInfo(databaseFilePath()).absolutePath());
+    QFile::remove(databaseFilePath());
         scrubMemory(key.data(), key.size());
         return {VaultStatus::IoError, err, 0};
     }
@@ -718,6 +811,149 @@ VaultResult VaultService::importBackup(const QString& sourceFilePath,
     }
 
     bestEffortOverwriteAndRemove(rollbackPath);
+    return {VaultStatus::Ok, QString(), 0};
+}
+
+VaultResult VaultService::importBackupToVaultFile(const QString& sourceFilePath,
+                                                  const SecureByteBuffer& backupPassphrase,
+                                                  const QString& destDbFilePath) {
+    QFile src(sourceFilePath);
+    if (!src.open(QIODevice::ReadOnly)) {
+        return {VaultStatus::IoError, QStringLiteral("Cannot open backup file."), 0};
+    }
+
+    char magic[4]{};
+    quint16 fmtBe = 0;
+    quint32 lenBe = 0;
+    if (src.read(magic, 4) != 4 ||
+        std::memcmp(magic, kBackupMagic, 4) != 0 ||
+        src.read(reinterpret_cast<char*>(&fmtBe), sizeof(fmtBe)) != sizeof(fmtBe) ||
+        src.read(reinterpret_cast<char*>(&lenBe), sizeof(lenBe)) != sizeof(lenBe)) {
+        return {VaultStatus::InvalidMetadata, QStringLiteral("Not a valid MoodBoost .mbbackup file."), 0};
+    }
+
+    const quint16 fmt = qFromBigEndian<quint16>(fmtBe);
+    const quint32 headerLen = qFromBigEndian<quint32>(lenBe);
+    if (fmt != kBackupFormatVersion || headerLen == 0 || headerLen > kMaxBackupHeaderBytes) {
+        return {VaultStatus::InvalidMetadata, QStringLiteral("Unsupported or corrupted .mbbackup header."), 0};
+    }
+
+    const QByteArray headerBytes = src.read(headerLen);
+    if (static_cast<quint32>(headerBytes.size()) != headerLen) {
+        return {VaultStatus::InvalidMetadata, QStringLiteral("Truncated .mbbackup header."), 0};
+    }
+
+    QJsonParseError jErr{};
+    const QJsonDocument headerDoc = QJsonDocument::fromJson(headerBytes, &jErr);
+    if (jErr.error != QJsonParseError::NoError || !headerDoc.isObject()) {
+        return {VaultStatus::InvalidMetadata, QStringLiteral("Invalid JSON header in .mbbackup."), 0};
+    }
+
+    KdfParams backupKdf;
+    QString err;
+    if (!kdfFromJson(headerDoc.object(), backupKdf, &err)) {
+        return {VaultStatus::InvalidMetadata, err, 0};
+    }
+
+    const QString targetDb = destDbFilePath.trimmed().isEmpty()
+                                 ? QDir(m_dataDir).filePath(QStringLiteral("moodboost.db"))
+                                 : QDir::cleanPath(QFileInfo(destDbFilePath.trimmed()).absoluteFilePath());
+    QDir().mkpath(QFileInfo(targetDb).absolutePath());
+
+    const QString tmpExtracted = QDir(m_dataDir).filePath(
+        QStringLiteral("restore_src_%1.tmp").arg(QUuid::createUuid().toString(QUuid::Id128)));
+
+    {
+        QFile tmpOut(tmpExtracted);
+        if (!tmpOut.open(QIODevice::WriteOnly)) {
+            return {VaultStatus::IoError, QStringLiteral("Failed to create temporary restore file."), 0};
+        }
+        QByteArray chunk(65536, Qt::Uninitialized);
+        qint64 totalWritten = 0;
+        while (!src.atEnd()) {
+            const qint64 n = src.read(chunk.data(), chunk.size());
+            if (n < 0 || tmpOut.write(chunk.constData(), n) != n) {
+                tmpOut.close();
+                bestEffortOverwriteAndRemove(tmpExtracted);
+                return {VaultStatus::IoError, QStringLiteral("Failed reading backup payload."), 0};
+            }
+            totalWritten += n;
+        }
+        tmpOut.flush();
+        tmpOut.close();
+        if (totalWritten < 1024) {
+            bestEffortOverwriteAndRemove(tmpExtracted);
+            return {VaultStatus::IntegrityFailure, QStringLiteral("Backup database payload is empty or truncated."), 0};
+        }
+    }
+
+    if (!Database::isFileEncryptedOnDisk(tmpExtracted)) {
+        bestEffortOverwriteAndRemove(tmpExtracted);
+        return {VaultStatus::IntegrityFailure, QStringLiteral("Backup payload is not encrypted."), 0};
+    }
+
+    SecureByteBuffer backupKey = KeyDerivation::deriveKey(backupPassphrase, backupKdf);
+    Database stagingDb;
+    const DbOpenStatus stStatus = stagingDb.openEncrypted(tmpExtracted, backupKey, &err);
+    if (stStatus == DbOpenStatus::IncorrectPassphrase) {
+        scrubMemory(backupKey.data(), backupKey.size());
+        bestEffortOverwriteAndRemove(tmpExtracted);
+        return {VaultStatus::IncorrectPassphrase, QStringLiteral("Incorrect backup passphrase or tampered header."), 0};
+    }
+    if (stStatus != DbOpenStatus::Ok || !stagingDb.checkCipherIntegrity(&err)) {
+        stagingDb.close();
+        scrubMemory(backupKey.data(), backupKey.size());
+        bestEffortOverwriteAndRemove(tmpExtracted);
+        return {VaultStatus::IntegrityFailure, err, 0};
+    }
+
+    const int backupSchemaVer = Migrations::readUserVersion(stagingDb.handle());
+    if (backupSchemaVer < 1 || backupSchemaVer > Migrations::kLatestVersion) {
+        stagingDb.close();
+        scrubMemory(backupKey.data(), backupKey.size());
+        bestEffortOverwriteAndRemove(tmpExtracted);
+        return {VaultStatus::InvalidMetadata,
+                QStringLiteral("Backup schema version (%1) cannot be imported into this version (%2).")
+                    .arg(backupSchemaVer)
+                    .arg(Migrations::kLatestVersion),
+                0};
+    }
+    stagingDb.close();
+
+    // Switch VaultService to targetDb, write companion meta + encrypted DB, and unlock immediately
+    const VaultUiPrefs currentUi = readUiPrefs();
+    setVaultFilePath(targetDb);
+
+    QFile::remove(targetDb);
+    if (!QFile::rename(tmpExtracted, targetDb)) {
+        if (!QFile::copy(tmpExtracted, targetDb)) {
+            scrubMemory(backupKey.data(), backupKey.size());
+            bestEffortOverwriteAndRemove(tmpExtracted);
+            return {VaultStatus::IoError, QStringLiteral("Failed to write restored vault database."), 0};
+        }
+        bestEffortOverwriteAndRemove(tmpExtracted);
+    }
+
+    VaultMeta newMeta;
+    newMeta.format = 2;
+    newMeta.main = backupKdf;
+    newMeta.ui = currentUi;
+    if (!saveMeta(newMeta, &err)) {
+        scrubMemory(backupKey.data(), backupKey.size());
+        return {VaultStatus::IoError, err, 0};
+    }
+
+    if (m_database.openEncrypted(targetDb, backupKey, &err) != DbOpenStatus::Ok ||
+        !Migrations::apply(m_database.handle(), &err)) {
+        m_database.close();
+        scrubMemory(backupKey.data(), backupKey.size());
+        return {VaultStatus::DatabaseError, err, 0};
+    }
+
+    m_activeKey = std::move(backupKey);
+    m_activeKdf = backupKdf;
+    recordRecentVault(targetDb);
+    emit vaultUnlocked();
     return {VaultStatus::Ok, QString(), 0};
 }
 
