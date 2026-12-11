@@ -2,12 +2,15 @@
 #include "ui/HomeWidget.h"
 
 #include "core/Types.h"
+#include "models/ContentResultsModel.h"
 
 #include <QDate>
 #include <QGridLayout>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QLocale>
 #include <QMessageBox>
+#include <QPixmapCache>
 #include <QScrollArea>
 #include <QSizePolicy>
 #include <QStyle>
@@ -368,9 +371,12 @@ HomeWidget::HomeWidget(MoodRepository* moodRepo,
 
     m_moodSuggestionsList = new QListWidget(suggCard);
     m_moodSuggestionsList->setProperty("embedded", true);
+    m_moodSuggestionsList->setIconSize(QSize(56, 56));
+    m_moodSuggestionsList->setSpacing(4);
+    m_moodSuggestionsList->setUniformItemSizes(true);
     m_moodSuggestionsList->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
-    m_moodSuggestionsList->setMinimumHeight(140);
-    m_moodSuggestionsList->setMaximumHeight(190);
+    m_moodSuggestionsList->setMinimumHeight(210);
+    m_moodSuggestionsList->setMaximumHeight(290);
     m_moodSuggestionsList->setAccessibleName(tr("Automatic mood-based Internet Archive suggestions"));
     suggLayout->addWidget(m_moodSuggestionsList);
     root->addWidget(suggCard);
@@ -448,6 +454,14 @@ HomeWidget::HomeWidget(MoodRepository* moodRepo,
                         const QString badge = suggestionBadgeForMediaType(item.mediaType);
                         auto* li = new QListWidgetItem(QStringLiteral("%1  %2").arg(badge, item.title));
                         li->setData(Qt::UserRole, i);
+                        li->setData(Qt::UserRole + 1, item.identifier);
+                        QPixmap thumb;
+                        if (QPixmapCache::find(ContentResultsModel::pixmapCacheKey(item.identifier), &thumb)) {
+                            li->setIcon(QIcon(thumb));
+                        } else {
+                            li->setIcon(QIcon(ArchiveService::placeholderThumbnail(item.mediaType, 56)));
+                            m_archiveService->requestThumbnail(item.identifier);
+                        }
                         if (!item.description.isEmpty()) {
                             li->setToolTip(item.description);
                         }
@@ -472,6 +486,22 @@ HomeWidget::HomeWidget(MoodRepository* moodRepo,
                     m_suggestionsStatusLabel->setText(
                         tr("Offline — connect to the internet for live mood-based books, songs & media from archive.org (%1).")
                             .arg(errorMessage));
+                });
+
+        connect(m_archiveService, &ArchiveService::thumbnailReady, this,
+                [this](const QString& identifier) {
+                    QPixmap thumb;
+                    if (!QPixmapCache::find(ContentResultsModel::pixmapCacheKey(identifier), &thumb)) {
+                        return;
+                    }
+                    const QIcon icon(thumb);
+                    for (int row = 0; row < m_moodSuggestionsList->count(); ++row) {
+                        if (auto* li = m_moodSuggestionsList->item(row)) {
+                            if (li->data(Qt::UserRole + 1).toString() == identifier) {
+                                li->setIcon(icon);
+                            }
+                        }
+                    }
                 });
     }
     if (m_moodRepo) {

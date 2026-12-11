@@ -70,6 +70,10 @@ public:
 
     static QUrl buildThumbnailUrl(const QString& identifier);
 
+    /// Renders a uniform rounded square thumbnail (cover-cropped) or fallback icon for `texts`/`audio`/`movies`.
+    static QPixmap formatThumbnailPixmap(const QPixmap& source, int size = 56);
+    static QPixmap placeholderThumbnail(const QString& mediaType, int size = 56);
+
     /// Executes an asynchronous Library search across Internet Archive (`texts`, `audio`, `movies`).
     void search(const QString& userOrCategoryTerms,
                 const QString& categoryTag,
@@ -117,6 +121,7 @@ private:
     QNetworkAccessManager m_nam;
     QQueue<PendingRequest> m_queue;
     QSet<QNetworkReply*> m_inFlight;
+    QSet<QString> m_inFlightThumbnails;
     quint64 m_latestSearchSeq = 0;
 };
 

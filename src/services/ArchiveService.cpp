@@ -8,7 +8,11 @@
 #include <QJsonObject>
 #include <QJsonParseError>
 #include <QJsonValue>
+#include <QFont>
 #include <QNetworkRequest>
+#include <QPainter>
+#include <QPainterPath>
+#include <QPen>
 #include <QPixmapCache>
 #include <QRegularExpression>
 #include <QUrlQuery>
@@ -515,6 +519,92 @@ QUrl ArchiveService::buildThumbnailUrl(const QString& identifier) {
     return QUrl::fromEncoded(QStringLiteral("https://archive.org/services/img/%1").arg(encodedId).toUtf8());
 }
 
+QPixmap ArchiveService::formatThumbnailPixmap(const QPixmap& source, int size) {
+    if (source.isNull() || size <= 0) {
+        return {};
+    }
+    const QPixmap scaled = source.scaled(size, size, Qt::KeepAspectRatioByExpanding, Qt::SmoothTransformation);
+    const int sx = qMax(0, (scaled.width() - size) / 2);
+    const int sy = qMax(0, (scaled.height() - size) / 2);
+
+    QPixmap out(size, size);
+    out.fill(Qt::transparent);
+
+    QPainter p(&out);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setRenderHint(QPainter::SmoothPixmapTransform, true);
+    QPainterPath clip;
+    clip.addRoundedRect(QRectF(0.5, 0.5, size - 1.0, size - 1.0), 6.0, 6.0);
+    p.setClipPath(clip);
+    p.drawPixmap(0, 0, scaled, sx, sy, size, size);
+    p.setClipping(false);
+    p.setPen(QPen(QColor(0, 0, 0, 38), 1.0));
+    p.drawRoundedRect(QRectF(0.5, 0.5, size - 1.0, size - 1.0), 6.0, 6.0);
+    return out;
+}
+
+QPixmap ArchiveService::placeholderThumbnail(const QString& mediaType, int size) {
+    const QString mt = mediaType.trimmed().toLower();
+    const QString cacheKey = QStringLiteral("mb_placeholder_%1_%2").arg(mt, QString::number(size));
+    QPixmap cached;
+    if (QPixmapCache::find(cacheKey, &cached)) {
+        return cached;
+    }
+
+    QColor bg(0x2D, 0x3A, 0x32);
+    QColor fg(0x6C, 0xC6, 0x44);
+    QString glyph = QStringLiteral("♪");
+    if (mt == QLatin1String("texts")) {
+        bg = QColor(0x2E, 0x37, 0x44);
+        fg = QColor(0x7D, 0xB8, 0xFF);
+        glyph = QStringLiteral("B");
+    } else if (mt == QLatin1String("movies")) {
+        bg = QColor(0x3D, 0x2F, 0x3B);
+        fg = QColor(0xF0, 0x93, 0xB0);
+        glyph = QStringLiteral("▶");
+    }
+
+    QPixmap out(size, size);
+    out.fill(Qt::transparent);
+    QPainter p(&out);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setBrush(bg);
+    p.setPen(QPen(QColor(255, 255, 255, 32), 1.0));
+    p.drawRoundedRect(QRectF(0.5, 0.5, size - 1.0, size - 1.0), 6.0, 6.0);
+
+    if (mt == QLatin1String("texts")) {
+        // Crisp vector open-book icon
+        p.setPen(QPen(fg, 2.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setBrush(Qt::NoBrush);
+        const qreal cx = size * 0.5;
+        const qreal cy = size * 0.5;
+        const qreal w = size * 0.28;
+        const qreal h = size * 0.22;
+        p.drawRect(QRectF(cx - w, cy - h, w, h * 2.0));
+        p.drawRect(QRectF(cx, cy - h, w, h * 2.0));
+    } else if (mt == QLatin1String("movies")) {
+        // Crisp vector play triangle
+        p.setPen(Qt::NoPen);
+        p.setBrush(fg);
+        QPolygonF tri;
+        tri << QPointF(size * 0.39, size * 0.30)
+            << QPointF(size * 0.39, size * 0.70)
+            << QPointF(size * 0.71, size * 0.50);
+        p.drawPolygon(tri);
+    } else {
+        // Crisp vector music note / audio glyph
+        QFont f = p.font();
+        f.setPixelSize(qMax(14, size / 2));
+        f.setBold(true);
+        p.setFont(f);
+        p.setPen(fg);
+        p.drawText(QRect(0, 0, size, size), Qt::AlignCenter, glyph);
+    }
+
+    QPixmapCache::insert(cacheKey, out);
+    return out;
+}
+
 void ArchiveService::search(const QString& userOrCategoryTerms,
                             const QString& categoryTag,
                             int page,
@@ -638,14 +728,22 @@ void ArchiveService::requestThumbnail(const QString& identifier) {
         return;
     }
 
+    if (m_inFlightThumbnails.contains(identifier)) {
+        return;
+    }
+    m_inFlightThumbnails.insert(identifier);
+
     const QUrl url = buildThumbnailUrl(identifier);
     enqueueGet(url, [this, identifier](QNetworkReply* reply) {
+        m_inFlightThumbnails.remove(identifier);
         if (reply->error() != QNetworkReply::NoError) {
             return;
         }
         QPixmap pixmap;
         if (pixmap.loadFromData(reply->readAll())) {
-            QPixmapCache::insert(ContentResultsModel::pixmapCacheKey(identifier), pixmap);
+            const QPixmap formatted = formatThumbnailPixmap(pixmap, 56);
+            QPixmapCache::insert(ContentResultsModel::pixmapCacheKey(identifier),
+                                 formatted.isNull() ? pixmap : formatted);
             emit thumbnailReady(identifier);
         }
     });
@@ -653,6 +751,8 @@ void ArchiveService::requestThumbnail(const QString& identifier) {
 
 void ArchiveService::abortAll() {
     m_queue.clear();
+    m_inFlightThumbnails.clear();
+    QPixmapCache::clear();
     const QList<QNetworkReply*> activeReplies = m_inFlight.values();
     m_inFlight.clear();
     for (QNetworkReply* reply : activeReplies) {

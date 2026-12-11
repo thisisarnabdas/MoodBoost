@@ -245,7 +245,10 @@ LibraryWidget::LibraryWidget(ContentRepository* contentRepo,
     m_favoritesView = new QListView(leftCard);
     m_favoritesView->setProperty("embedded", true);
     m_favoritesView->setModel(m_favoritesModel);
-    m_favoritesView->setFixedHeight(124);
+    m_favoritesView->setIconSize(QSize(44, 44));
+    m_favoritesView->setSpacing(3);
+    m_favoritesView->setUniformItemSizes(true);
+    m_favoritesView->setFixedHeight(144);
     m_favoritesView->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     m_favoritesView->setAccessibleName(tr("Saved favorite Internet Archive items"));
     leftLayout->addWidget(m_favoritesView);
@@ -264,6 +267,9 @@ LibraryWidget::LibraryWidget(ContentRepository* contentRepo,
     m_resultsView = new QListView(leftCard);
     m_resultsView->setProperty("embedded", true);
     m_resultsView->setModel(m_resultsModel);
+    m_resultsView->setIconSize(QSize(48, 48));
+    m_resultsView->setSpacing(3);
+    m_resultsView->setUniformItemSizes(true);
     m_resultsView->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
     m_resultsView->setAccessibleName(tr("Internet Archive search results"));
     leftLayout->addWidget(m_resultsView, 1);
@@ -535,10 +541,14 @@ void LibraryWidget::refreshFavoritesList()
         return;
     }
     const auto favs = m_contentRepo->fetchAllCached(true);
+    const bool online = m_settingsRepo && m_settingsRepo->onlineContentEnabled();
     QVector<UnifiedContentItem> items;
     items.reserve(favs.size());
     for (const auto& c : favs) {
         items.append(cachedToUnified(c, true));
+        if (online && m_archiveService) {
+            m_archiveService->requestThumbnail(c.identifier);
+        }
     }
     m_favoritesModel->setItems(items);
 }

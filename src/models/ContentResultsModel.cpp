@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "models/ContentResultsModel.h"
 
+#include "services/ArchiveService.h"
+
 #include <QPixmapCache>
 
 namespace moodboost {
@@ -87,13 +89,11 @@ QVariant ContentResultsModel::data(const QModelIndex& index, int role) const {
         return {};
     }
     case Qt::DecorationRole: {
-        if (item.isOnline || item.isSavedOfflineStub) {
-            QPixmap px;
-            if (QPixmapCache::find(pixmapCacheKey(item.idOrIdentifier), &px)) {
-                return px;
-            }
+        QPixmap px;
+        if (QPixmapCache::find(pixmapCacheKey(item.idOrIdentifier), &px)) {
+            return px;
         }
-        return {};
+        return ArchiveService::placeholderThumbnail(item.mediaType, 56);
     }
     case FullItemRole:
         return QVariant::fromValue(item);
