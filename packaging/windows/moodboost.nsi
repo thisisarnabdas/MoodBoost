@@ -9,11 +9,11 @@ SetCompressorDictSize 32
 !include "MUI2.nsh"
 !include "FileFunc.nsh"
 
-!define APP_NAME "MoodBoost"
+!define APP_NAME "Moodboost"
 !ifndef APP_VERSION
-  !define APP_VERSION "2.0.0"
+  !define APP_VERSION "2.0.1"
 !endif
-!define APP_PUBLISHER "MoodBoost Project"
+!define APP_PUBLISHER "Arnab Das"
 !define APP_EXE "moodboost.exe"
 !define APP_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_NAME}"
 
